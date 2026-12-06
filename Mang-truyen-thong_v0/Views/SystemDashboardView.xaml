@@ -1,0 +1,338 @@
+<UserControl x:Class="MangTruyenThong.Views.SystemDashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             d:DesignHeight="720" d:DesignWidth="1040"
+             Background="{StaticResource Bg0Brush}"
+             Foreground="{StaticResource Text1Brush}">
+
+    <UserControl.Resources>
+        <Style x:Key="HomeCardStyle" TargetType="Border" BasedOn="{StaticResource CardStyle}">
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusXL}" />
+        </Style>
+
+        <Style x:Key="HomePrimaryBtnStyle" TargetType="Button" BasedOn="{StaticResource ButtonPrimaryStyle}">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="14,0" />
+        </Style>
+
+        <Style x:Key="HomeSecondaryBtnStyle" TargetType="Button" BasedOn="{StaticResource DarkButtonBase}">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="14,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="24,20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- ==================== TẦNG 1: HEADER THOÁNG ==================== -->
+            <Grid Grid.Row="0" Margin="0,0,0,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="Tổng quan hệ thống" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeDisplay}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                    <TextBlock Text="Giám sát SCADA đa giao thức • UET Lab"
+                               ToolTip="Giám sát mạng truyền thông công nghiệp đa giao thức • UET SCADA Lab"
+                               FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" Margin="0,3,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Truy vết E1–E4"
+                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            CommandParameter="TRACE"
+                            Style="{StaticResource HomeSecondaryBtnStyle}" Margin="0,0,8,0" />
+                    <Button Content="Làm mới chỉ số"
+                            Command="{Binding RefreshDashboardCommand}"
+                            Style="{StaticResource HomePrimaryBtnStyle}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- ==================== TẦNG 2: THANH TRẠNG THÁI TÓM TẮT (STATUS STRIP) ==================== -->
+            <Border Grid.Row="1" Style="{StaticResource HomeCardStyle}" Padding="18,14" Margin="0,0,0,16">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Trạng thái kênh"
+                                   ToolTip="Trạng thái các kênh truyền thông trên sa bàn"
+                                   FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeSubtitle}" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Uptime: " FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text3Brush}" />
+                            <TextBlock Text="{Binding SystemUptime}" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeBody}" FontWeight="SemiBold" Foreground="{StaticResource ColorAccentBrush}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <WrapPanel Grid.Row="1" Orientation="Horizontal">
+                        <!-- Channel 1: Ethernet SLMP -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,26,4">
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{StaticResource StatusNeutralBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEthernetActive}" Value="True">
+                                                <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="PLC FX5U (SLMP 3E)" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <!-- Channel 2: Matrix 220 -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,26,4">
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{StaticResource StatusNeutralBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDatamanActive}" Value="True">
+                                                <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="Matrix 220 Barcode" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <!-- Channel 3: RS-485 -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,26,4">
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{StaticResource StatusNeutralBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRs485Active}" Value="True">
+                                                <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="RS-485 (Modbus RTU)" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <!-- Channel 4: RS-422 -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{StaticResource StatusNeutralBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsRs422Active}" Value="True">
+                                                <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="RS-422 (MELSOFT / GOT)" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </WrapPanel>
+                </Grid>
+            </Border>
+
+            <!-- ==================== TẦNG 3: LƯỚI 4 CARD CHỨC NĂNG (2×2) ==================== -->
+            <UniformGrid Grid.Row="2" Columns="2" Margin="0,0,0,14">
+                <!-- Card 1: PLC FX5U -->
+                <Border Style="{StaticResource HomeCardStyle}" Padding="16,14" Margin="0,0,8,12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <TextBlock Text="PLC FX5U &amp; Sa bàn" ToolTip="Điều khiển PLC FX5U &amp; sa bàn" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeSubtitle}" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" />
+                            <TextBlock Text="{Binding TotalActiveStations, StringFormat='{}{0} kênh chạy'}" HorizontalAlignment="Right" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeBody}" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource ColorOKBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding TotalActiveStations}" Value="0">
+                                                <Setter Property="Foreground" Value="{StaticResource Text2Brush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                        <TextBlock Grid.Row="1" Text="{Binding EthernetStatus}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" TextWrapping="Wrap" Margin="0,0,0,14" />
+                        <Border Grid.Row="2" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding StationsDetailText}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Button Grid.Column="1" Content="Mở trạm PLC" HorizontalAlignment="Right"
+                                        Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="PLC_FX5U"
+                                        Style="{StaticResource HomePrimaryBtnStyle}" Height="30" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- Card 2: Matrix 220 & Ethernet -->
+                <Border Style="{StaticResource HomeCardStyle}" Padding="16,14" Margin="8,0,0,12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <TextBlock Text="Đầu đọc Matrix 220" ToolTip="Đầu đọc barcode Matrix 220" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeSubtitle}" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" />
+                            <TextBlock Text="{Binding NetworkHealthPercentage, StringFormat='Độ ổn định {0:F1}%'}" HorizontalAlignment="Right" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource ColorAccentBrush}" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Text="{Binding DatamanStatus}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" TextWrapping="Wrap" Margin="0,0,0,14" />
+                        <Border Grid.Row="2" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding HealthDetailText}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <Button Grid.Column="1" Content="Mở kênh Matrix 220" HorizontalAlignment="Right"
+                                        Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="Ethernet"
+                                        Style="{StaticResource HomeSecondaryBtnStyle}" Height="30" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- Card 3: RS-485 & RS-422 Sniffers -->
+                <Border Style="{StaticResource HomeCardStyle}" Padding="16,14" Margin="0,0,8,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <TextBlock Text="Bus RS-485 / RS-422" ToolTip="Phân tích bus RS-485 &amp; RS-422" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeSubtitle}" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" />
+                            <TextBlock Text="{Binding TotalPacketsCaptured, StringFormat='{}{0:N0} gói'}" HorizontalAlignment="Right" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+                        </Grid>
+                        <StackPanel Grid.Row="1" Margin="0,0,0,14">
+                            <TextBlock Text="{Binding Rs485Status}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Rs485Status}" />
+                            <TextBlock Text="{Binding Rs422Status}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" ToolTip="{Binding Rs422Status}" />
+                        </StackPanel>
+                        <Border Grid.Row="2" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding PacketsDetailText}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="Mở RS-485"
+                                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="RS485"
+                                            Style="{StaticResource HomeSecondaryBtnStyle}" Height="30" Margin="0,0,6,0" />
+                                    <Button Content="Mở RS-422"
+                                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="RS422"
+                                            Style="{StaticResource HomeSecondaryBtnStyle}" Height="30" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- Card 4: Gateway & Truy Vết E1-E4 -->
+                <Border Style="{StaticResource HomeCardStyle}" Padding="16,14" Margin="8,0,0,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <TextBlock Text="Truy vết &amp; Gateway" ToolTip="Truy vết giao dịch &amp; gateway" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeSubtitle}" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" />
+                            <TextBlock Text="E1–E4 · W5500" HorizontalAlignment="Right" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Grid.Row="1" Text="Timeline A→F · Chẩn đoán ngữ nghĩa · Replay ngoại tuyến"
+                                   ToolTip="Hợp nhất mốc A→F theo thời gian, chẩn đoán ngữ nghĩa 4D và phát lại phiên thu ngoại tuyến."
+                                   FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" TextWrapping="Wrap" Margin="0,0,0,14" />
+                        <Border Grid.Row="2" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Ghi phiên · Replay" ToolTip="Hỗ trợ ghi phiên manifest.json + events.jsonl và Offline Replay an toàn" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="ESP32 Gateway"
+                                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="Gateway"
+                                            Style="{StaticResource HomeSecondaryBtnStyle}" Height="30" Margin="0,0,6,0" />
+                                    <Button Content="Mở truy vết"
+                                            Command="{Binding DataContext.NavigateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="TRACE"
+                                            Style="{StaticResource HomePrimaryBtnStyle}" Height="30" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+            </UniformGrid>
+
+            <!-- ==================== TẦNG 4: NHẬT KÝ HOẠT ĐỘNG GỌN (căn sát trên, bỏ hở giữa dọc) ==================== -->
+            <Border Grid.Row="3" Style="{StaticResource HomeCardStyle}" Padding="16,14" MinHeight="110">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Grid.Row="0" Text="Nhật ký gần đây" ToolTip="Nhật ký vận hành gần đây" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" Margin="0,0,0,8" />
+                    <Grid Grid.Row="1">
+                        <TextBlock Text="Chưa có sự kiện"
+                                   ToolTip="Chưa có thông báo hoặc cảnh báo nào. Hệ thống sẵn sàng ghi nhận các sự kiện kết nối thời gian thực."
+                                   FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" FontStyle="Italic" VerticalAlignment="Top" Margin="0,4,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding RecentAlerts.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ListBox ItemsSource="{Binding RecentAlerts}" Background="Transparent" BorderThickness="0"
+                                 VerticalAlignment="Top"
+                                 FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource ColorLogBrush}" MaxHeight="180">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="0,2" />
+                                    <Setter Property="MinHeight" Value="20" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

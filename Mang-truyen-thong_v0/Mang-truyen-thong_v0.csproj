@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>MangTruyenThong</RootNamespace>
+    <AssemblyName>MangTruyenThong</AssemblyName>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- MVVM Community Toolkit -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+    <PackageReference Include="Dapper" Version="2.1.89" />
+    <PackageReference Include="FirebaseDatabase.net" Version="5.0.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.12" />
+
+    <!-- Serial Port Communication for Serial / RS-232 / RS-485 / RS-422 / CAN Bridges -->
+    <PackageReference Include="System.IO.Ports" Version="8.0.0" />
+
+    <!-- ScottPlot 5 for Timing Diagram Reconstruction -->
+    <PackageReference Include="ScottPlot.WPF" Version="5.0.47" />
+
+    <!-- Ethernet Packet Sniffer (SharpPcap / Npcap) -->
+    <PackageReference Include="PacketDotNet" Version="1.4.8" />
+    <PackageReference Include="SharpPcap" Version="6.3.1" />
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+
+    <!-- OPC UA Client for Siemens PLC Integration -->
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\**\*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="reference\**" />
+    <Page Remove="reference\**" />
+    <None Remove="reference\**" />
+  </ItemGroup>
+
+</Project>

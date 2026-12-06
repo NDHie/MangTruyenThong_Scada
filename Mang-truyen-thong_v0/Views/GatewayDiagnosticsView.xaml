@@ -1,0 +1,295 @@
+<UserControl x:Class="MangTruyenThong.Views.GatewayDiagnosticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="680" d:DesignWidth="1120"
+             Background="{StaticResource Bg2Brush}"
+             Foreground="{StaticResource Text1Brush}">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </UserControl.Resources>
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 1. THANH ĐIỀU KHIỂN PHIÊN GWCP -->
+        <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="10,8" Margin="0,0,0,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="8,4" Margin="0,0,6,0" ToolTip="{Binding SerialHealthDetailText}">
+                        <TextBlock Text="{Binding FirmwareModeText}" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource ColorAccentBrush}" VerticalAlignment="Center" />
+                    </Border>
+                    <Button Content="{Binding SessionButtonText}" Command="{Binding ToggleSessionCommand}" Style="{StaticResource ButtonPrimaryStyle}" Height="30" Padding="12,0" Margin="0,0,6,0" ToolTip="Mở/đóng phiên kết nối USB UART0 liên tục với ESP32 (không xung đột với tab Cấu hình)" />
+                    <Button Content="Đọc ngay" Command="{Binding RefreshDiagnosticsCommand}" Style="{StaticResource DarkButtonBase}" Height="30" Padding="10,0" Margin="0,0,6,0" />
+                    <Button Content="{Binding MonitorToggleButtonText}" Command="{Binding ToggleMonitorCommand}" Height="30" Padding="10,0" Margin="0,0,6,0"
+                            ToolTip="Bật/tắt toàn bộ nhóm đo hiệu năng (Polling, Batch, Arbiter, Adaptive, RTU µs, Write-Through, TCP Cache, Trace) trên ESP32">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource DarkButtonBase}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMonitorEnabled}" Value="True">
+                                        <Setter Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}" />
+                                        <Setter Property="Foreground" Value="{StaticResource ColorAccentBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="Reset bộ đếm" Command="{Binding ResetMonitorCountersCommand}" Style="{StaticResource ButtonDangerStyle}" Height="30" Padding="10,0" Margin="0,0,8,0" />
+                    <CheckBox Content="Tự động 1s" IsChecked="{Binding AutoPollEnabled}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="{Binding SerialHealthDetailText}">
+                    <TextBlock Text="CHẨN ĐOÁN NỘI BỘ ESP32 GATEWAY" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                    <TextBlock Text="{Binding SessionStatusText}" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource ColorAccentBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 2. BỐN THẺ KPI TỔNG QUAN -->
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource StatCardStyle}" Margin="0" ToolTip="{Binding EthHealthTooltip}">
+                <StackPanel>
+                    <TextBlock Text="BOOT &amp; W5500 ETHERNET" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text2Brush}" />
+                    <TextBlock Text="{Binding BootStateKpi}" FontSize="{StaticResource TypeSubtitle}" FontWeight="Bold" FontFamily="{StaticResource FontMono}" Foreground="{StaticResource ColorOKBrush}" Margin="0,2,0,2" />
+                    <TextBlock Text="{Binding EthHealthDetailText}" FontSize="{StaticResource TypeCaption}" FontFamily="{StaticResource FontMono}" Foreground="{StaticResource Text2Brush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource StatCardStyle}" Margin="0" ToolTip="{Binding BatchHistogramText}">
+                <StackPanel>
+                    <TextBlock Text="TẢI BUS &amp; ADAPTIVE BATCH" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text2Brush}" />
+                    <TextBlock Text="{Binding AdaptiveBusKpi}" FontSize="{StaticResource TypeSubtitle}" FontWeight="Bold" FontFamily="{StaticResource FontMono}" Foreground="{StaticResource ColorAccentBrush}" Margin="0,2,0,2" />
+                    <TextBlock Text="{Binding AdaptiveDetailText}" FontSize="{StaticResource TypeCaption}" FontFamily="{StaticResource FontMono}" Foreground="{StaticResource Text2Brush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="4" Style="{StaticResource StatCardStyle}" Margin="0" ToolTip="{Binding ArbiterDetailText}">
+                <StackPanel>
+                    <TextBlock Text="PHÂN XỬ ARBITER" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text2Brush}" />
+                    <TextBlock Text="{Binding ArbiterKpi}" FontSize="{StaticResource TypeSubtitle}" FontWeight="Bold" FontFamily="{StaticResource FontMono}" Foreground="{StaticResource Text1Brush}" Margin="0,2,0,2" />
+                    <TextBlock Text="{Binding ArbiterDetailText}" FontSize="{StaticResource TypeCaption}" FontFamily="{StaticResource FontMono}" Foreground="{StaticResource Text2Brush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="6" Style="{StaticResource StatCardStyle}" Margin="0" ToolTip="{Binding CacheAndWtDetailText}">
+                <StackPanel>
+                    <TextBlock Text="TUỔI CACHE &amp; WRITE-THROUGH" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text2Brush}" />
+                    <TextBlock Text="{Binding CacheAndWtKpi}" FontSize="{StaticResource TypeSubtitle}" FontWeight="Bold" FontFamily="{StaticResource FontMono}" Foreground="{StaticResource ColorWarnBrush}" Margin="0,2,0,2" />
+                    <TextBlock Text="{Binding CacheAndWtDetailText}" FontSize="{StaticResource TypeCaption}" FontFamily="{StaticResource FontMono}" Foreground="{StaticResource Text2Brush}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 3. NỬA DƯỚI: TRÁI (3 BẢNG CHẨN ĐOÁN) | PHẢI (MODBUS TCP PROBE & SO SÁNH) -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.35*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="0.95*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Cột Trái: 3 Tab bảng số liệu nội bộ -->
+            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="Đọc &amp; Cache" Command="{Binding SelectInnerTabCommand}" CommandParameter="0" Margin="0,0,4,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource WorkspaceTabButtonStyle}">
+                                    <Setter Property="Height" Value="30" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsPollingTabSelected}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="Độ trễ chi tiết" Command="{Binding SelectInnerTabCommand}" CommandParameter="1" Margin="0,0,4,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource WorkspaceTabButtonStyle}">
+                                    <Setter Property="Height" Value="30" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLatencyTabSelected}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Content="Nhật ký lỗi" Command="{Binding SelectInnerTabCommand}" CommandParameter="2">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource WorkspaceTabButtonStyle}">
+                                    <Setter Property="Height" Value="30" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsTraceTabSelected}" Value="True">
+                                            <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}" />
+                                            <Setter Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}" />
+                                            <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Tab 0: Polling Items -->
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding PollingItems}" Style="{StaticResource WorkspaceDataGridStyle}"
+                              Visibility="{Binding IsPollingTabSelected, Converter={StaticResource BoolToVis}}"
+                              HorizontalScrollBarVisibility="Auto">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="ID" Binding="{Binding ItemId}" Width="34" />
+                            <DataGridTextColumn Header="Địa chỉ Modbus" Binding="{Binding ModbusAddressDisplay}" Width="146" />
+                            <DataGridTextColumn Header="Chế độ" Binding="{Binding ModeDisplay}" Width="92" />
+                            <DataGridTextColumn Header="Chu kỳ (ms)" Binding="{Binding PeriodMs}" Width="74" />
+                            <DataGridTextColumn Header="Thành công" Binding="{Binding Success}" Width="82" />
+                            <DataGridTextColumn Header="Thất bại" Binding="{Binding Failed}" Width="72" />
+                            <DataGridTextColumn Header="Overrun" Binding="{Binding Overruns}" Width="72" />
+                            <DataGridTextColumn Header="Tuổi Cache" Binding="{Binding CacheAgeDisplay}" Width="88" />
+                            <DataGridTextColumn Header="Max Age" Binding="{Binding CacheAgeMaxMs}" Width="76" />
+                            <DataGridTextColumn Header="RTU Avg" Binding="{Binding RtuAvgMsDisplay}" Width="*" MinWidth="85" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Tab 1: Phân rã độ trễ RTU & Write-Through -->
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding LatencyBreakdownRows}" Style="{StaticResource WorkspaceDataGridStyle}"
+                              Visibility="{Binding IsLatencyTabSelected, Converter={StaticResource BoolToVis}}"
+                              HorizontalScrollBarVisibility="Auto">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Luồng xử lý" Binding="{Binding Pipeline}" Width="110" />
+                            <DataGridTextColumn Header="Chặng đo" Binding="{Binding Stage}" Width="145" />
+                            <DataGridTextColumn Header="Số mẫu" Binding="{Binding Count}" Width="68" />
+                            <DataGridTextColumn Header="Trung bình" Binding="{Binding AvgDisplay}" Width="*" MinWidth="150" />
+                            <DataGridTextColumn Header="Min (µs)" Binding="{Binding MinUs}" Width="76" />
+                            <DataGridTextColumn Header="Max (µs)" Binding="{Binding MaxUs}" Width="76" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Tab 2: Nhật ký lỗi (Trace & Cache Events) -->
+                    <Grid Grid.Row="1" Visibility="{Binding IsTraceTabSelected, Converter={StaticResource BoolToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="6" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <DataGrid Grid.Row="0" ItemsSource="{Binding TraceEntries}" Style="{StaticResource WorkspaceDataGridStyle}" HorizontalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Seq" Binding="{Binding Sequence}" Width="58" />
+                                <DataGridTextColumn Header="Nhóm" Binding="{Binding CategoryText}" Width="72" />
+                                <DataGridTextColumn Header="Loại" Binding="{Binding Kind}" Width="80" />
+                                <DataGridTextColumn Header="Item" Binding="{Binding PollingId}" Width="52" />
+                                <DataGridTextColumn Header="TID" Binding="{Binding TransactionId}" Width="60" />
+                                <DataGridTextColumn Header="Duration (ms)" Binding="{Binding DurationMs}" Width="92" />
+                                <DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="*" MinWidth="76" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <DataGrid Grid.Row="2" ItemsSource="{Binding CacheEvents}" Style="{StaticResource WorkspaceDataGridStyle}" HorizontalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ord" Binding="{Binding Ordinal}" Width="52" />
+                                <DataGridTextColumn Header="Cache Kind" Binding="{Binding Kind}" Width="135" />
+                                <DataGridTextColumn Header="FC" Binding="{Binding Fc}" Width="44" />
+                                <DataGridTextColumn Header="Addr" Binding="{Binding Address}" Width="64" />
+                                <DataGridTextColumn Header="Qty" Binding="{Binding Quantity}" Width="48" />
+                                <DataGridTextColumn Header="Ex" Binding="{Binding ExceptionCode}" Width="44" />
+                                <DataGridTextColumn Header="Error" Binding="{Binding Error}" Width="*" MinWidth="72" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Cột Phải: Kiểm chứng Modbus TCP (:502) & So sánh độ trễ -->
+            <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Xuất CSV..." Command="{Binding ExportComparisonCsvCommand}" Style="{StaticResource DarkButtonBase}" Height="26" Padding="10,0" FontSize="{StaticResource TypeCaption}" />
+                        <TextBlock Text="GIÁ TRỊ THANH GHI &amp; KIỂM CHỨNG (:502)" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <WrapPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,6">
+                        <TextBlock Text="IP:" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,4" />
+                        <TextBox Text="{Binding ProbeIp, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="110" Height="28" FontFamily="{StaticResource FontMono}" Margin="0,0,8,4" />
+                        <TextBlock Text="Port:" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,4" />
+                        <TextBox Text="{Binding ProbePort, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="54" Height="28" FontFamily="{StaticResource FontMono}" Margin="0,0,8,4" />
+                        <TextBlock Text="Unit:" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,4" />
+                        <TextBox Text="{Binding ProbeUnitId, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="40" Height="28" FontFamily="{StaticResource FontMono}" Margin="0,0,8,4" />
+                        <TextBlock Text="FC:" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,4" />
+                        <ComboBox ItemsSource="{Binding AvailableProbeFcs}" SelectedItem="{Binding ProbeFunctionCode}" Width="62" Height="28" Padding="6,2" VerticalContentAlignment="Center" FontFamily="{StaticResource FontMono}" Margin="0,0,8,4" />
+                        <TextBlock Text="Addr:" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,4" />
+                        <TextBox Text="{Binding ProbeStartAddress, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="58" Height="28" FontFamily="{StaticResource FontMono}" Margin="0,0,4,4" />
+                        <TextBlock Text="{Binding ProbeAddressHexDisplay}" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource ColorAccentBrush}" VerticalAlignment="Center" Margin="0,0,8,4" ToolTip="Địa chỉ Modbus dạng Hex" />
+                        <TextBlock Text="Qty/Val:" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,4" />
+                        <TextBox Text="{Binding ProbeQuantityOrValue, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="56" Height="28" FontFamily="{StaticResource FontMono}" Margin="0,0,8,4" />
+                        <TextBlock Text="N lần:" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,4" />
+                        <TextBox Text="{Binding ProbeIterations, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="48" Height="28" FontFamily="{StaticResource FontMono}" Margin="0,0,8,4" />
+                        <Button Content="Thử 1 lần" Command="{Binding RunSingleProbeCommand}" Style="{StaticResource DarkButtonBase}" Height="28" Padding="10,0" Margin="0,0,6,4" />
+                        <Button Content="Chạy Benchmark" Command="{Binding RunBenchmarkCommand}" Style="{StaticResource ButtonSuccessStyle}" Height="28" Padding="12,0" Margin="0,0,0,4" />
+                    </WrapPanel>
+
+                    <Border Grid.Row="2" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="8,6" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding ProbeComparisonText}" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource ColorOKBrush}" TextWrapping="Wrap" />
+                    </Border>
+
+                    <Grid Grid.Row="3">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" MinHeight="120" />
+                            <RowDefinition Height="6" />
+                            <RowDefinition Height="0.78*" MinHeight="90" />
+                        </Grid.RowDefinitions>
+
+                        <DataGrid Grid.Row="0" ItemsSource="{Binding DecodedProbeRegisters}" Style="{StaticResource WorkspaceDataGridStyle}" HorizontalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Địa chỉ Modbus" Binding="{Binding AddressDisplay}" Width="116" />
+                                <DataGridTextColumn Header="Thanh ghi" Binding="{Binding RegisterName}" Width="*" MinWidth="135" />
+                                <DataGridTextColumn Header="Raw" Binding="{Binding RawDisplay}" Width="106" />
+                                <DataGridTextColumn Header="Giá trị" Binding="{Binding EngineeringDisplay}" Width="84" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <DataGrid Grid.Row="2" ItemsSource="{Binding ProbeSamples}" Style="{StaticResource WorkspaceDataGridStyle}" HorizontalScrollBarVisibility="Auto">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding Iteration}" Width="40" />
+                                <DataGridTextColumn Header="TID" Binding="{Binding TransactionId}" Width="56" />
+                                <DataGridTextColumn Header="FC" Binding="{Binding FunctionCode}" Width="42" />
+                                <DataGridTextColumn Header="RTT (ms)" Binding="{Binding RttMs, StringFormat='{}{0:F2}'}" Width="74" />
+                                <DataGridTextColumn Header="Kết quả" Binding="{Binding Summary}" Width="*" MinWidth="130" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

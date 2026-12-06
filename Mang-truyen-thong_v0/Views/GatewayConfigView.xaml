@@ -1,0 +1,316 @@
+<UserControl x:Class="MangTruyenThong.Views.GatewayConfigView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:views="clr-namespace:MangTruyenThong.Views"
+             mc:Ignorable="d"
+             d:DesignHeight="720" d:DesignWidth="1120"
+             Background="{StaticResource Bg2Brush}"
+             Foreground="{StaticResource Text1Brush}">
+
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <Style x:Key="GatewayGridHeaderStyle" TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{StaticResource Bg3Brush}" />
+            <Setter Property="Foreground" Value="{StaticResource Text2Brush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="{StaticResource TypeCaption}" />
+            <Setter Property="Padding" Value="6,5" />
+            <Setter Property="BorderBrush" Value="{StaticResource Border2Brush}" />
+            <Setter Property="BorderThickness" Value="0,0,1,1" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Tab strip khớp chiều cao 48px với Header Sidebar -->
+        <Border Grid.Row="0" Height="48" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,0,0,1" Padding="12,6,12,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                <Button Command="{Binding SelectGatewaySubTabCommand}" Margin="0,0,4,0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource WorkspaceTabButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsGatewaySubTabSelected}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <TextBlock Text="Cấu hình Gateway" ToolTip="Cấu hình ESP32 Gateway (Ethernet ↔ RS-485)" />
+                </Button>
+
+                <Button Command="{Binding SelectSnifferSubTabCommand}" Margin="0,0,4,0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource WorkspaceTabButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSnifferSubTabSelected}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{StaticResource StatusNeutralBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SnifferVm.IsCapturing}" Value="True">
+                                            <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="Sniffer ES205G" ToolTip="Sniffer Ethernet (Switch TP-LINK ES205G + PC • Port 502 / SLMP)" />
+                    </StackPanel>
+                </Button>
+
+                <Button Command="{Binding SelectDiagnosticsSubTabCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource WorkspaceTabButtonStyle}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsDiagnosticsSubTabSelected}" Value="True">
+                                    <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}" />
+                                    <Setter Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{StaticResource StatusNeutralBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding DiagnosticsVm.IsSessionConnected}" Value="True">
+                                            <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="Chẩn đoán &amp; Hiệu năng" ToolTip="Thống kê hiệu năng nội bộ ESP32 Gateway &amp; Kiểm chứng Modbus TCP (:502)" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!-- Sub-tab 1: Cấu hình ESP32 Gateway -->
+        <Grid Grid.Row="1" Margin="12" Visibility="{Binding IsGatewaySubTabSelected, Converter={StaticResource BoolToVis}}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="130" />
+        </Grid.RowDefinitions>
+
+        <!-- 1. HEADER + SERIAL ACTIONS -->
+        <Border Grid.Row="0" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="12,8" Margin="0,0,0,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="{StaticResource ColorAccentBrush}" CornerRadius="{StaticResource RadiusXL}" Padding="6,2" Margin="0,0,8,0">
+                            <TextBlock Text="CẤU HÌNH" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                        </Border>
+                        <TextBlock Text="ESP32 GATEWAY" FontSize="{StaticResource TypeSubtitle}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" TextTrimming="CharacterEllipsis" ToolTip="ESP32 Gateway — TCP :502 ↔ RTU RS-485" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding StatusText}" FontSize="{StaticResource TypeBody}" FontFamily="{StaticResource FontMono}" Foreground="{StaticResource ColorAccentBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusText}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="UART0:" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <ComboBox ItemsSource="{Binding AvailablePorts}" SelectedItem="{Binding SelectedPort}" Width="88" MinHeight="32" Padding="8,4" VerticalContentAlignment="Center" Margin="0,0,4,0" FontFamily="{StaticResource FontMono}" />
+                    <ComboBox ItemsSource="{Binding AvailableGwcpBaudrates}" SelectedItem="{Binding GwcpBaud}" Width="92" MinHeight="32" Padding="6,4" VerticalContentAlignment="Center" Margin="0,0,6,0" FontFamily="{StaticResource FontMono}" ToolTip="Baudrate cổng UART0 cấu hình ESP32" />
+                    <Button Content="Quét" Command="{Binding RefreshPortsCommand}" Style="{StaticResource DarkButtonBase}" Height="32" Padding="10,0" Margin="0,0,6,0" ToolTip="Quét lại danh sách cổng COM khả dụng" />
+                    <Button Content="PING" Command="{Binding PingCommand}" Style="{StaticResource DarkButtonBase}" Height="32" Padding="10,0" Margin="0,0,6,0" ToolTip="Gửi lệnh PING kiểm tra kết nối tới ESP32 Gateway" />
+                    <Button Content="Đọc NVS" Command="{Binding ReadConfigCommand}" Style="{StaticResource DarkButtonBase}" Height="32" Padding="10,0" Margin="0,0,6,0" ToolTip="Đọc cấu hình đang lưu trong bộ nhớ NVS của ESP32" />
+                    <Button Content="Mẫu Sa Bàn" Command="{Binding LoadSaBanDefaultCommand}" Style="{StaticResource DarkButtonBase}" Height="32" Padding="10,0" Margin="0,0,6,0" ToolTip="Nạp cấu hình mẫu Sa Bàn vào các bảng bên dưới" />
+                    <Button Content="Nạp &amp; Commit" Command="{Binding UploadAndCommitCommand}" Style="{StaticResource ButtonSuccessStyle}" Height="32" Padding="12,0" ToolTip="Nạp cấu hình xuống ESP32 và lưu vào NVS (Gateway sẽ khởi động lại)" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 2. NETWORK & RS-485 PORT SETTINGS + PROGRESS -->
+        <Border Grid.Row="1" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="12,8" Margin="0,0,0,8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <WrapPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="W5500 IP:" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Text="{Binding EthIp, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="118" MinHeight="30" FontFamily="{StaticResource FontMono}" Margin="0,0,10,0" />
+
+                    <TextBlock Text="Subnet:" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Text="{Binding EthSubnet, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="118" MinHeight="30" FontFamily="{StaticResource FontMono}" Margin="0,0,10,0" />
+
+                    <TextBlock Text="Gateway:" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Text="{Binding EthGateway, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="112" MinHeight="30" FontFamily="{StaticResource FontMono}" Margin="0,0,10,0" />
+
+                    <TextBlock Text="TCP Port:" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Text="{Binding TcpListenPort, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="60" MinHeight="30" FontFamily="{StaticResource FontMono}" Margin="0,0,12,0" />
+
+                    <TextBlock Text="RS-485 Baud:" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <ComboBox ItemsSource="{Binding AvailableBaudrates}" SelectedItem="{Binding Rs485Baud}" Width="92" MinHeight="30" Padding="8,4" VerticalContentAlignment="Center" FontFamily="{StaticResource FontMono}" Margin="0,0,10,0" />
+
+                    <TextBlock Text="Parity:" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <ComboBox ItemsSource="{Binding AvailableParities}" SelectedValue="{Binding Rs485Parity}" SelectedValuePath="Value" DisplayMemberPath="Name" Width="88" MinHeight="30" Padding="8,4" VerticalContentAlignment="Center" FontFamily="{StaticResource FontMono}" Margin="0,0,10,0" ToolTip="Bit chẵn lẻ RS-485 theo firmware ESP32 (0=None, 1=Even, 2=Odd)" />
+
+                    <TextBlock Text="Stop:" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <ComboBox ItemsSource="{Binding AvailableStopBits}" SelectedItem="{Binding Rs485StopBits}" Width="54" MinHeight="30" Padding="8,4" VerticalContentAlignment="Center" FontFamily="{StaticResource FontMono}" Margin="0,0,10,0" ToolTip="Stop bits RS-485 (1 hoặc 2)" />
+
+                    <TextBlock Text="Timeout (ms):" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Text="{Binding RtuTimeoutMs, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="60" MinHeight="30" FontFamily="{StaticResource FontMono}" Margin="0,0,10,0" />
+
+                    <TextBlock Text="Retry:" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Text="{Binding RtuRetryLimit, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="46" MinHeight="30" FontFamily="{StaticResource FontMono}" Margin="0,0,10,0" />
+
+                    <TextBlock Text="Polling Mode:" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <ComboBox ItemsSource="{Binding AvailablePollingModes}" SelectedItem="{Binding PolicyPollingMode}" Width="112" MinHeight="30" Padding="8,4" VerticalContentAlignment="Center" FontFamily="{StaticResource FontMono}" Margin="0,0,10,0" ToolTip="Chế độ lập lịch poll RS-485 trên ESP32 Gateway (Adaptive / Contiguous / Individual)" />
+
+                    <TextBlock Text="TCP Idle (ms):" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Text="{Binding PolicyTcpIdleTimeoutMs, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="72" MinHeight="30" FontFamily="{StaticResource FontMono}" ToolTip="Thời gian giữ kết nối TCP không hoạt động trước khi ESP32 tự ngắt (1000–600000 ms, mặc định 10000 ms)" />
+                </WrapPanel>
+
+                <ProgressBar Grid.Row="1" Value="{Binding UploadProgress}" Maximum="100" Height="5" Margin="0,8,0,0" Background="{StaticResource Bg0Brush}" Foreground="{StaticResource ColorOKBrush}" BorderThickness="0" />
+            </Grid>
+        </Border>
+
+        <!-- 3. TABLES: ROUTES, ADDRESS MAPS, POLLING -->
+        <Grid Grid.Row="2" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="0.9*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="1.2*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="1.1*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Routes -->
+            <Border Grid.Column="0" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="8">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <TextBlock Text="ĐỊNH TUYẾN" ToolTip="Định tuyến (Unit ID ↔ Slave)" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                        <Button Content="+ Thêm" Command="{Binding AddRouteCommand}" Style="{StaticResource DarkButtonBase}" Height="22" Padding="8,0" FontSize="{StaticResource TypeCaption}" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DataGrid ItemsSource="{Binding Routes}" AutoGenerateColumns="False" CanUserAddRows="False" Background="Transparent" BorderThickness="0"
+                              ColumnHeaderStyle="{StaticResource GatewayGridHeaderStyle}"
+                              RowBackground="{StaticResource Bg1Brush}" AlternatingRowBackground="{StaticResource Bg0Brush}" Foreground="{StaticResource Text1Brush}"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Border1Brush}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="TCP Unit" Binding="{Binding TcpUnitId}" Width="*" />
+                            <DataGridTextColumn Header="RTU Slave" Binding="{Binding RtuSlaveId}" Width="*" />
+                            <DataGridCheckBoxColumn Header="Bật" Binding="{Binding Enabled}" Width="50" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                                    </DockPanel>
+            </Border>
+
+            <!-- Address Maps -->
+            <Border Grid.Column="2" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="8">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <TextBlock Text="BẢNG ÁNH XẠ ĐỊA CHỈ" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                        <Button Content="+ Thêm" Command="{Binding AddAddressMapCommand}" Style="{StaticResource DarkButtonBase}" Height="22" Padding="8,0" FontSize="{StaticResource TypeCaption}" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DataGrid ItemsSource="{Binding AddressMaps}" AutoGenerateColumns="False" CanUserAddRows="False" Background="Transparent" BorderThickness="0"
+                              ColumnHeaderStyle="{StaticResource GatewayGridHeaderStyle}"
+                              RowBackground="{StaticResource Bg1Brush}" AlternatingRowBackground="{StaticResource Bg0Brush}" Foreground="{StaticResource Text1Brush}"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Border1Brush}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Slave" Binding="{Binding SlaveEntryId}" Width="46" />
+                            <DataGridTemplateColumn Header="Vùng" Width="138">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ComboBox ItemsSource="{Binding DataContext.AvailableAreaTypes, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                  SelectedItem="{Binding AreaType, UpdateSourceTrigger=PropertyChanged}"
+                                                  FontSize="{StaticResource TypeCaption}" Padding="4,1" MinHeight="24" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="ProtoAddr" Binding="{Binding ProtocolStart}" Width="72" />
+                            <DataGridTextColumn Header="Hex" Binding="{Binding HexAddressDisplay}" IsReadOnly="True" Width="64" />
+                            <DataGridTextColumn Header="LogAddr" Binding="{Binding LogicalStart}" Width="*" />
+                            <DataGridTextColumn Header="Count" Binding="{Binding Count}" Width="55" />
+                            <DataGridTextColumn Header="Access" Binding="{Binding AccessFlags}" Width="80" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                                    </DockPanel>
+            </Border>
+
+            <!-- Polling -->
+            <Border Grid.Column="4" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="8">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <TextBlock Text="LỊCH POLL TỰ ĐỘNG" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                        <Button Content="+ Thêm" Command="{Binding AddPollCommand}" Style="{StaticResource DarkButtonBase}" Height="22" Padding="8,0" FontSize="{StaticResource TypeCaption}" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DataGrid ItemsSource="{Binding Polls}" AutoGenerateColumns="False" CanUserAddRows="False" Background="Transparent" BorderThickness="0"
+                              ColumnHeaderStyle="{StaticResource GatewayGridHeaderStyle}"
+                              RowBackground="{StaticResource Bg1Brush}" AlternatingRowBackground="{StaticResource Bg0Brush}" Foreground="{StaticResource Text1Brush}"
+                              HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{StaticResource Border1Brush}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Slave" Binding="{Binding SlaveEntryId}" Width="44" />
+                            <DataGridTextColumn Header="FC" Binding="{Binding FunctionCode}" Width="38" />
+                            <DataGridTextColumn Header="Start" Binding="{Binding DeviceStart}" Width="54" />
+                            <DataGridTextColumn Header="Địa chỉ Hex" Binding="{Binding HexRangeDisplay}" IsReadOnly="True" Width="*" MinWidth="105" />
+                            <DataGridTextColumn Header="Qty" Binding="{Binding Count}" Width="40" />
+                            <DataGridTextColumn Header="ms" Binding="{Binding PeriodMs}" Width="44" />
+                            <DataGridCheckBoxColumn Header="Batch" Binding="{Binding AllowBatch, UpdateSourceTrigger=PropertyChanged}" Width="48">
+                                <DataGridCheckBoxColumn.HeaderStyle>
+                                    <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource GatewayGridHeaderStyle}">
+                                        <Setter Property="ToolTip" Value="Cho phép gộp nhóm đọc liên tiếp trên RS-485 (bỏ tích để đọc đơn lẻ)" />
+                                    </Style>
+                                </DataGridCheckBoxColumn.HeaderStyle>
+                            </DataGridCheckBoxColumn>
+                            <DataGridCheckBoxColumn Header="InitOnly" Binding="{Binding InitOnly, UpdateSourceTrigger=PropertyChanged}" Width="62">
+                                <DataGridCheckBoxColumn.HeaderStyle>
+                                    <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource GatewayGridHeaderStyle}">
+                                        <Setter Property="ToolTip" Value="Chỉ đọc 1 lần khi Gateway khởi động rồi dừng poll lặp" />
+                                    </Style>
+                                </DataGridCheckBoxColumn.HeaderStyle>
+                            </DataGridCheckBoxColumn>
+                            <DataGridCheckBoxColumn Header="Bật" Binding="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" Width="42" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                                    </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- 4. GWCP LOGS -->
+        <Border Grid.Row="3" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="8">
+            <ListBox ItemsSource="{Binding Logs}" Background="Transparent" BorderThickness="0" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" />
+        </Border>
+    </Grid>
+
+        <!-- Sub-tab 2: Sniffer Ethernet (ES205G Port Mirroring + PC) -->
+        <Grid Grid.Row="1" Visibility="{Binding IsSnifferSubTabSelected, Converter={StaticResource BoolToVis}}">
+            <views:EthernetSnifferView DataContext="{Binding SnifferVm}" />
+        </Grid>
+
+        <!-- Sub-tab 3: Chẩn đoán nội bộ Gateway G7 & Kiểm chứng Modbus TCP (:502) -->
+        <Grid Grid.Row="1" Visibility="{Binding IsDiagnosticsSubTabSelected, Converter={StaticResource BoolToVis}}">
+            <views:GatewayDiagnosticsView DataContext="{Binding DiagnosticsVm}" />
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,55 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- ============================================================== -->
+    <!-- DESIGN TOKENS — LỚP 0 (HP-HMI / Situational Awareness)        -->
+    <!-- ============================================================== -->
+    <!-- Quy tắc: mọi giá trị layout/typography/radius/spacing/elevation -->
+    <!-- phải đi qua token này. Không hard-code số trong view mới.       -->
+
+    <!-- ==================== RADIUS ==================== -->
+    <CornerRadius x:Key="RadiusXS">2</CornerRadius>
+    <CornerRadius x:Key="RadiusS">3</CornerRadius>
+    <CornerRadius x:Key="RadiusM">4</CornerRadius>
+    <CornerRadius x:Key="RadiusL">6</CornerRadius>
+    <CornerRadius x:Key="RadiusXL">8</CornerRadius>
+    <CornerRadius x:Key="RadiusHeader">8,8,0,0</CornerRadius>
+
+    <!-- ==================== SPACE (margin/padding) ==================== -->
+    <Thickness x:Key="Space0">0</Thickness>
+    <Thickness x:Key="Space1">4</Thickness>
+    <Thickness x:Key="Space2">8</Thickness>
+    <Thickness x:Key="Space3">12</Thickness>
+    <Thickness x:Key="Space4">16</Thickness>
+    <Thickness x:Key="Space5">24</Thickness>
+    <Thickness x:Key="SpaceHeader">12,6</Thickness>
+
+    <!-- ==================== TYPOGRAPHY (font size) ==================== -->
+    <sys:Double x:Key="TypeDisplay">20</sys:Double>
+    <sys:Double x:Key="TypeTitle">16</sys:Double>
+    <sys:Double x:Key="TypeSubtitle">13</sys:Double>
+    <sys:Double x:Key="TypeBody">12</sys:Double>
+    <sys:Double x:Key="TypeCaption">10</sys:Double>
+    <sys:Double x:Key="TypeMono">11</sys:Double>
+
+    <!-- ==================== ELEVATION (border thickness proxies) ==================== -->
+    <!-- Không dùng shadow. Elevation = viền + nền sáng hơn 1 cấp. -->
+    <Thickness x:Key="Elevation0">0</Thickness>
+    <Thickness x:Key="Elevation1">1</Thickness>
+    <Thickness x:Key="Elevation2">1</Thickness>
+
+    <!-- ==================== FONT FAMILY ==================== -->
+    <FontFamily x:Key="FontUI">Segoe UI</FontFamily>
+    <FontFamily x:Key="FontMono">Consolas</FontFamily>
+
+    <!-- ==================== ROW HEIGHT (density) ==================== -->
+    <sys:Double x:Key="RowHeightCompact">22</sys:Double>
+    <sys:Double x:Key="RowHeightComfortable">28</sys:Double>
+    <sys:Double x:Key="HeaderHeight">32</sys:Double>
+    <sys:Double x:Key="TopBarHeight">44</sys:Double>
+    <sys:Double x:Key="StatusBarHeight">24</sys:Double>
+    <sys:Double x:Key="SidebarWidth">240</sys:Double>
+    <sys:Double x:Key="SidebarRailWidth">64</sys:Double>
+
+</ResourceDictionary>

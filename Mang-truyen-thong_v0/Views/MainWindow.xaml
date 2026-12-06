@@ -1,0 +1,726 @@
+<ui:FluentWindow x:Class="MangTruyenThong.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:MangTruyenThong.ViewModels"
+        xmlns:viewmodels="clr-namespace:MangTruyenThong.ViewModels"
+        xmlns:views="clr-namespace:MangTruyenThong.Views"
+        xmlns:models="clr-namespace:MangTruyenThong.Models"
+        xmlns:converters="clr-namespace:MangTruyenThong.Converters"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        mc:Ignorable="d"
+        ExtendsContentIntoTitleBar="True"
+        Title="{Binding AppTitle}"
+        Icon="pack://application:,,,/MangTruyenThong;component/Assets/app.ico"
+        Height="840" Width="1380"
+        MinHeight="650" MinWidth="1050"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Bg0Brush}"
+        FontFamily="Segoe UI" FontSize="{StaticResource TypeBody}">
+
+    <ui:FluentWindow.Resources>
+        <!-- ==================== DATATEMPLATES (VIEW ROUTING) ==================== -->
+        <DataTemplate DataType="{x:Type viewmodels:PlcSlmpViewModel}">
+            <views:PlcSlmpView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type viewmodels:Rs485WorkspaceViewModel}">
+            <views:Rs485WorkspaceView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type viewmodels:Rs422WorkspaceViewModel}">
+            <views:Rs422WorkspaceView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type viewmodels:EthernetWorkspaceViewModel}">
+            <views:EthernetWorkspaceView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type viewmodels:EthernetSnifferViewModel}">
+            <views:EthernetSnifferView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type viewmodels:GatewayConfigViewModel}">
+            <views:GatewayConfigView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type viewmodels:TransactionTraceViewModel}">
+            <views:TransactionTraceView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type viewmodels:SystemDashboardViewModel}">
+            <views:SystemDashboardView />
+        </DataTemplate>
+
+        <!-- Style cho các nút điều hướng trên Sidebar (Kaspersky-inspired Pill) -->
+        <Style x:Key="SidebarNavButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Margin" Value="10,2" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource Bg3Brush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <!-- ==================== BỐ CỤC CHÍNH (SHELL LAYOUT) ==================== -->
+    <Grid Background="{StaticResource Bg0Brush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- ROW 0: TITLE BAR (Fluent caption buttons) -->
+            <RowDefinition Height="*" />  <!-- ROW 1: BODY (SIDEBAR + CONTENT) -->
+            <RowDefinition Height="28" /> <!-- ROW 2: STATUSBAR -->
+        </Grid.RowDefinitions>
+
+        <!-- Title bar: khôi phục nút Thu nhỏ / Phóng to / Đóng khi mở rộng nội dung -->
+        <ui:TitleBar Grid.Row="0" Title="{Binding AppTitle}" Height="38"
+                     Background="{StaticResource PanelBackgroundBrush}" />
+
+        <!-- ==================== ROW 1: BODY ==================== -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" MinWidth="64" MaxWidth="240" /> <!-- CỘT 0: SIDEBAR (collapsible) -->
+                <ColumnDefinition Width="*" />   <!-- CỘT 1: CONTENT AREA -->
+            </Grid.ColumnDefinitions>
+
+            <!-- ==================== CỘT 0: SIDEBAR (collapsible: 240px / 64px rail) ==================== -->
+            <Grid Grid.Column="0">
+                <!-- Nút thu gọn / mở rộng Sidebar đặt trên Header Sidebar (thẳng hàng 48px, không kẹt trong StatusBar) -->
+                <ToggleButton x:Name="SidebarCollapseToggle" Panel.ZIndex="10" Width="26" Height="26"
+                              VerticalAlignment="Top" Cursor="Hand"
+                              BorderThickness="1" Foreground="{StaticResource Text2Brush}"
+                              FontFamily="{StaticResource FontUI}" FontSize="14" FontWeight="SemiBold"
+                              ToolTip="Thu gọn / mở rộng thanh điều hướng">
+                    <ToggleButton.Template>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-1,0,0" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="{StaticResource Bg3Brush}" />
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Border3Brush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="{StaticResource Bg3Brush}" />
+                                    <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Border3Brush}" />
+                                    <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </ToggleButton.Template>
+                    <ToggleButton.Style>
+                        <Style TargetType="ToggleButton">
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                            <Setter Property="HorizontalAlignment" Value="Right" />
+                            <Setter Property="Margin" Value="0,11,8,0" />
+                            <Setter Property="Content" Value="‹" />
+                            <Style.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter Property="HorizontalAlignment" Value="Center" />
+                                    <Setter Property="Margin" Value="0,11,0,0" />
+                                    <Setter Property="Content" Value="›" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ToggleButton.Style>
+                </ToggleButton>
+
+                <!-- Expanded sidebar (240px) -->
+                <Border x:Name="SidebarExpanded" Width="240" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,0,1,0"
+                        Visibility="{Binding IsChecked, ElementName=SidebarCollapseToggle, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="48" /> <!-- HEADER SIDEBAR (Bg0) -->
+                            <RowDefinition Height="*" />  <!-- CÂY TOPOLOGY THỰC TẾ -->
+                        </Grid.RowDefinitions>
+
+                        <!-- Header sidebar (height 48px, nền Bg0, border bottom Border1) -->
+                        <Border Grid.Row="0" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,0,0,1" Padding="12,0,38,0">
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Image Grid.Column="0" Source="pack://application:,,,/MangTruyenThong;component/Assets/logo_uet.png"
+                                       Height="26" Width="26" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="UET SCADA Lab" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="SCADA Đa Giao Thức" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Danh sách Topology Thực Tế (Scroll nếu màn hình nhỏ) -->
+                        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,4,0,8">
+                                <!-- expanded nav items follow below -->
+
+                            <!-- ==================== NHÓM 1: VẬN HÀNH SA BÀN (SCADA) ==================== -->
+                            <TextBlock Text="Vận hành Sa bàn" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" FontWeight="SemiBold" Foreground="{StaticResource Text3Brush}" Margin="16,10,12,4" />
+
+                            <!-- TAB 1: Trạm Điều Khiển PLC FX5U -->
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="PLC_FX5U" ToolTip="Ethernet SLMP 3E • Port 5007">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SidebarNavButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="PLC_FX5U">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Điều Khiển PLC FX5U" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                                    <Ellipse Grid.Column="1" Width="8" Height="8" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource Text3Brush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding PlcSlmpVM.IsConnected}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </Grid>
+                            </Button>
+
+                            <!-- TAB 2: ESP32 Gateway (TCP <-> RTU) -->
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="Gateway" ToolTip="W5500 :502 ↔ RS-485 • ES205G">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SidebarNavButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="Gateway">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="ESP32 Gateway &amp; Mirroring" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                                    <Ellipse Grid.Column="1" Width="8" Height="8" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource Text3Brush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding EthernetSnifferVM.IsCapturing}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </Grid>
+                            </Button>
+
+                            <!-- TAB 2B: Truy Vết Giao Dịch & Độ Trễ (E1-E4) -->
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="TRACE" ToolTip="Timeline A→F • Ngữ nghĩa • Replay">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SidebarNavButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="TRACE">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Truy Vết &amp; Độ Trễ (E1–E4)" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                                    <Ellipse Grid.Column="1" Width="8" Height="8" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource ColorAccentBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding TransactionTraceVM.IsRecordingSession}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </Grid>
+                            </Button>
+
+                            <!-- ==================== NHÓM 2: CHẨN ĐOÁN GIAO THỨC (ANALYZER) ==================== -->
+                            <TextBlock Text="Chẩn đoán Giao thức" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" FontWeight="SemiBold" Foreground="{StaticResource Text3Brush}" Margin="16,14,12,4" />
+
+                            <!-- TAB 3: Kênh RS-485 Modbus RTU -->
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="RS485" ToolTip="Biến tần VFD • COM">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SidebarNavButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="RS485">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="Delta">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Kênh RS-485 (Modbus RTU)" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                                    <Ellipse Grid.Column="1" Width="8" Height="8" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource Text3Brush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Rs485WorkspaceVM.IsCapturing}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </Grid>
+                            </Button>
+
+                            <!-- TAB 4: Kênh RS-422 Song Công -->
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="RS422" ToolTip="HMI GS2107 &amp; CPU Port • COM">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SidebarNavButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="RS422">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Kênh RS-422 (Song Công)" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                                    <Ellipse Grid.Column="1" Width="8" Height="8" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource Text3Brush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Rs422WorkspaceVM.IsCapturing}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </Grid>
+                            </Button>
+
+                            <!-- TAB 5: Kênh Ethernet TCP/IP -->
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="Ethernet" ToolTip="Matrix 220 • TCP Port 51236 &amp; 1000">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SidebarNavButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="Ethernet">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Kênh Ethernet (Matrix 220)" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                                    <Ellipse Grid.Column="1" Width="8" Height="8" VerticalAlignment="Center" Margin="8,0,0,0">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource Text3Brush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding EthernetWorkspaceVM.IsConnected}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </Grid>
+                            </Button>
+
+                            <!-- ==================== NHÓM 3: TỔNG QUAN HỆ THỐNG ==================== -->
+                            <TextBlock Text="Tổng quan" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" FontWeight="SemiBold" Foreground="{StaticResource Text3Brush}" Margin="16,14,12,4" />
+
+                            <!-- TAB 6: Sơ Đồ Mạng & Thống Kê -->
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="Root" ToolTip="Tổng quan hệ thống &amp; Nhật ký cảnh báo">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SidebarNavButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="Root">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="Tổng Quan Hệ Thống" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                                    <Ellipse Grid.Column="1" Width="8" Height="8" Fill="{StaticResource StatusNeutralBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                </Grid>
+                            </Button>
+
+                            <!-- Hidden TreeView for Backward Compatibility with Code-behind -->
+                            <TreeView x:Name="ProjectTreeView" Visibility="Collapsed" 
+                                      SelectedItemChanged="OnProjectTreeViewSelectedItemChanged" 
+                                      ItemsSource="{Binding TreeNodes}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- Collapsed rail (64px) -->
+            <Border x:Name="SidebarCollapsed" Width="64" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,0,1,0"
+                    Visibility="{Binding IsChecked, ElementName=SidebarCollapseToggle, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="48" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,0,0,1" />
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="4,4,4,8">
+                            <!-- Rail thu gọn: nhãn rõ nghĩa + trạng thái active theo SelectedTreeNode -->
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="PLC_FX5U" ToolTip="Trạm Điều Khiển PLC FX5U" Height="40" Margin="0,2" Padding="0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ClassicButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="PLC_FX5U">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="PLC" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                            </Button>
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="Gateway" ToolTip="ESP32 Gateway &amp; Mirroring" Height="40" Margin="0,2" Padding="0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ClassicButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="Gateway">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="GTW" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                            </Button>
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="TRACE" ToolTip="Truy Vết Giao Dịch &amp; Độ Trễ" Height="40" Margin="0,2" Padding="0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ClassicButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="TRACE">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="TRC" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                            </Button>
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="RS485" ToolTip="Kênh RS-485 (Modbus RTU)" Height="40" Margin="0,2" Padding="0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ClassicButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="RS485">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="Delta">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="485" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                            </Button>
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="RS422" ToolTip="Kênh RS-422 (Song Công)" Height="40" Margin="0,2" Padding="0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ClassicButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="RS422">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="422" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                            </Button>
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="Ethernet" ToolTip="Kênh Ethernet (Matrix 220)" Height="40" Margin="0,2" Padding="0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ClassicButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="Ethernet">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="ETH" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                            </Button>
+                            <Button Command="{Binding NavigateCommand}" CommandParameter="Root" ToolTip="Sơ Đồ Mạng &amp; Thống Kê" Height="40" Margin="0,2" Padding="0">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource ClassicButtonStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedTreeNode.NodeKey}" Value="Root">
+                                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBorderBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <TextBlock Text="OVW" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                            </Button>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+            </Grid>
+
+            <!-- ==================== CỘT 1: CONTENT AREA (Bg2) ==================== -->
+            <Border Grid.Column="1" Background="{StaticResource Bg2Brush}">
+                <ContentControl Content="{Binding CurrentWorkspace}"
+                                HorizontalContentAlignment="Stretch"
+                                VerticalContentAlignment="Stretch" />
+            </Border>
+        </Grid>
+
+        <!-- ==================== ROW 2: STATUSBAR ==================== -->
+        <Border Grid.Row="2" Background="{StaticResource PanelBackgroundBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="12,0">
+            <Grid VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Trái: ● FX5U -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{StaticResource Text3Brush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding PlcSlmpVM.IsConnected}" Value="True">
+                                        <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="FX5U 192.168.3.250" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Giữa: Poll: 100ms | Tx: 0 | Rx: 0 -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="10,0">
+                    <TextBlock Text="Poll: 100ms" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" />
+                    <TextBlock Text=" │ " FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Border2Brush}" />
+                    <TextBlock Text="{Binding TotalTxCount, StringFormat='Tx: {0}'}" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" />
+                    <TextBlock Text=" │ " FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Border2Brush}" />
+                    <TextBlock Text="{Binding TotalRxCount, StringFormat='Rx: {0}'}" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" />
+                </StackPanel>
+
+                <!-- Phải: ● ESP32 sniffer (luôn hiển thị cố định bên phải) -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{StaticResource Text3Brush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EspSnifferMismatch}" Value="True">
+                                        <Setter Property="Fill" Value="{StaticResource ColorErrorBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding EspSnifferOnline}" Value="True">
+                                        <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{Binding EspSnifferText}"
+                               FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}"
+                               MaxWidth="360" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"
+                               ToolTip="{Binding EspSnifferTooltip}"
+                               ToolTipService.ShowDuration="30000">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{StaticResource Text2Brush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding EspSnifferMismatch}" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource ColorErrorBrush}" />
+                                        <Setter Property="FontWeight" Value="Bold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+
+                <!-- Đã bỏ nhãn READY / SYSTEM ONLINE cứng: trạng thái thật nằm ở LED FX5U và ESP bên trái/phải. -->
+            </Grid>
+        </Border>
+
+        <!-- ==================== OVERLAY: THÔNG BÁO NỔI TOÀN APP (GÓC PHẢI TRÊN) ==================== -->
+        <ItemsControl Grid.RowSpan="3"
+                      Panel.ZIndex="100"
+                      ItemsSource="{Binding AppNotifications}"
+                      HorizontalAlignment="Right" VerticalAlignment="Top"
+                      Margin="0,42,18,0" Width="390">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type models:AppNotification}">
+                    <Border Margin="0,0,0,8" Background="{StaticResource Bg3Brush}" BorderThickness="1" CornerRadius="4">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="16" ShadowDepth="2" Opacity="0.5" Color="#000000" />
+                        </Border.Effect>
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{StaticResource ColorAccentBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Severity}" Value="Success">
+                                        <Setter Property="BorderBrush" Value="{StaticResource ColorOKBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                                        <Setter Property="BorderBrush" Value="{StaticResource ColorWarnBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Severity}" Value="Error">
+                                        <Setter Property="BorderBrush" Value="{StaticResource ColorErrorBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="4" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Dải màu phân loại mức độ -->
+                            <Border Grid.Column="0" CornerRadius="3,0,0,3">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{StaticResource ColorAccentBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Severity}" Value="Success">
+                                                <Setter Property="Background" Value="{StaticResource ColorOKBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                                                <Setter Property="Background" Value="{StaticResource ColorWarnBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Severity}" Value="Error">
+                                                <Setter Property="Background" Value="{StaticResource ColorErrorBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            </Border>
+
+                            <!-- LED trạng thái -->
+                            <Ellipse Grid.Column="1" Width="9" Height="9" Margin="12,0,9,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{StaticResource ColorAccentBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Severity}" Value="Success">
+                                                <Setter Property="Fill" Value="{StaticResource ColorOKBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                                                <Setter Property="Fill" Value="{StaticResource ColorWarnBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Severity}" Value="Error">
+                                                <Setter Property="Fill" Value="{StaticResource ColorErrorBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+
+                            <StackPanel Grid.Column="2" Margin="0,10,6,10">
+                                <TextBlock Text="{Binding Title}"
+                                           FontWeight="Bold" FontSize="{StaticResource TypeSubtitle}"
+                                           Foreground="{StaticResource Text1Brush}"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Message}"
+                                           FontSize="{StaticResource TypeBody}"
+                                           Foreground="{StaticResource Text2Brush}"
+                                           TextWrapping="Wrap"
+                                           MaxHeight="76"
+                                           Margin="0,3,0,0" />
+                                <TextBlock Text="{Binding TimeText}"
+                                           FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}"
+                                           Foreground="{StaticResource Text3Brush}"
+                                           Margin="0,5,0,0" />
+                            </StackPanel>
+
+                            <Button Grid.Column="3"
+                                    Content="✕"
+                                    Width="26" Height="26"
+                                    Margin="0,4,4,0"
+                                    VerticalAlignment="Top"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Foreground="{StaticResource Text3Brush}"
+                                    FontSize="{StaticResource TypeBody}"
+                                    Cursor="Hand"
+                                    ToolTip="Đóng thông báo"
+                                    Command="{Binding DataContext.DismissNotificationCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    CommandParameter="{Binding}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <!-- Overlay phím tắt đã được gỡ bỏ: không có handler thực tế trong ứng dụng. -->
+    </Grid>
+</ui:FluentWindow>

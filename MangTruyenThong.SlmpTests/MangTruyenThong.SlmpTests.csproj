@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>MangTruyenThong.SlmpTests</RootNamespace>
+    <AssemblyName>MangTruyenThong.SlmpTests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Link SLMP I/O service & Models từ project chính (không reference WPF) -->
+    <Compile Include="..\Mang-truyen-thong_v0\Controllers\SlmpTcpIoService.cs" Link="SlmpTcpIoService.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Models\PlcEthernetRegisterMap.cs" Link="PlcEthernetRegisterMap.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Models\PlcEthernetSnapshot.cs" Link="PlcEthernetSnapshot.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\PlcEthernetSyncService.cs" Link="PlcEthernetSyncService.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\JpegFrameExtractor.cs" Link="JpegFrameExtractor.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Models\GatewayConfigModels.cs" Link="GatewayConfigModels.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Models\GatewayDiagnosticsModels.cs" Link="GatewayDiagnosticsModels.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Models\ModbusDeviceProfile.cs" Link="ModbusDeviceProfile.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\GatewayConfigCodec.cs" Link="GatewayConfigCodec.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\GatewayConfigJsonStore.cs" Link="GatewayConfigJsonStore.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\ModbusTcpPayloadDecoder.cs" Link="ModbusTcpPayloadDecoder.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\ModbusTcpProbeService.cs" Link="ModbusTcpProbeService.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\PulseBitTimeEstimator.cs" Link="PulseBitTimeEstimator.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Utils\Crc16Utility.cs" Link="Crc16Utility.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Models\Tracing\TracingPrimitives.cs" Link="TracingPrimitives.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Models\Tracing\UnifiedObservedEvent.cs" Link="UnifiedObservedEvent.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Models\Tracing\ScanTransaction.cs" Link="ScanTransaction.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\Tracing\CameraTransactionCoordinator.cs" Link="CameraTransactionCoordinator.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\Tracing\SemanticTagRegistry.cs" Link="SemanticTagRegistry.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\Tracing\DiagnosticRuleEngine.cs" Link="DiagnosticRuleEngine.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\Tracing\LatencyProfilerService.cs" Link="LatencyProfilerService.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\Tracing\IEventSourceAdapter.cs" Link="IEventSourceAdapter.cs" />
+    <Compile Include="..\Mang-truyen-thong_v0\Services\Tracing\SessionRecorderService.cs" Link="SessionRecorderService.cs" />
+  </ItemGroup>
+
+</Project>

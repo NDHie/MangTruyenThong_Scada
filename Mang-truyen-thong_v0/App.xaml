@@ -1,0 +1,37 @@
+<Application x:Class="MangTruyenThong.App"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:converters="clr-namespace:MangTruyenThong.Converters"
+              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- WPF-UI: nền tảng Fluent cho control chuẩn (Dark) -->
+                <ui:ThemesDictionary Theme="Dark" />
+                <ui:ControlsDictionary />
+                <!-- Design Tokens (radius/space/type/elevation) -->
+                <ResourceDictionary Source="Styles/DesignTokens.xaml" />
+                <!-- Theme Tokens: palette Windows 11 Fluent + alias token cũ -->
+                <ResourceDictionary Source="Resources/ThemeTokens.xaml" />
+                <!-- Dark Theme (Button/Input/Slider/CheckBox) -->
+                <ResourceDictionary Source="Styles/DarkTheme.xaml" />
+                <!-- Styles & Brushes dùng chung cho toàn bộ Workspace -->
+                <ResourceDictionary Source="Styles/WorkspaceStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- ===== CONVERTERS CỐT LÕI ===== -->
+            <converters:BoolToBrushConverter x:Key="BoolToBrushConverter" />
+            <converters:DirectionToBrushConverter x:Key="DirectionToBrushConverter" />
+            <converters:ValidityToBrushConverter x:Key="ValidityToBrushConverter" />
+            <converters:EqualityToVisibilityConverter x:Key="EqualityToVisibilityConverter" />
+            <converters:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+            <converters:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
+            <converters:InverseBoolConverter x:Key="InverseBoolConverter" />
+
+
+            <!-- ===== CONVERTERS MỚI (Matrix 220, PLC SLMP, RS485 Device) ===== -->
+            <converters:CountToVisibilityConverter x:Key="CountToVisConverter" />
+            <converters:PointCollectionToPointsConverter x:Key="PointsConverter" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

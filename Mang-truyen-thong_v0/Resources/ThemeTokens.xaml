@@ -1,0 +1,129 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- ============================================================== -->
+    <!-- THEME TOKENS — Windows 11 Fluent Dark (docs/UI_GUIDELINES_Fluent.md) -->
+    <!-- Mọi màu/kích thước tập trung tại đây; view chỉ dùng StaticResource. -->
+    <!-- ============================================================== -->
+
+    <!-- Surface hierarchy -->
+    <Color x:Key="AppBackground">#181818</Color>
+    <Color x:Key="PanelBackground">#202020</Color>
+    <Color x:Key="CardBackground">#272727</Color>
+    <Color x:Key="ControlFill">#323232</Color>
+    <Color x:Key="ControlHover">#323232</Color>
+    <Color x:Key="BorderSubtle">#383838</Color>
+    <Color x:Key="Divider">#2F2F2F</Color>
+    <Color x:Key="TextPrimary">#F3F3F3</Color>
+    <Color x:Key="TextSecondary">#A0A0A0</Color>
+    <Color x:Key="TextDisabled">#606060</Color>
+    <Color x:Key="AccentPrimary">#4CC2FF</Color>
+    <Color x:Key="StatusSuccess">#2EA043</Color>
+    <Color x:Key="StatusWarning">#D29922</Color>
+    <Color x:Key="StatusDanger">#DA3633</Color>
+    <Color x:Key="StatusNeutral">#606060</Color>
+    <Color x:Key="GridAltRowA">#252526</Color>
+    <Color x:Key="GridAltRowB">#29292A</Color>
+
+    <!-- Fluent-named brushes -->
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBackground}" />
+    <SolidColorBrush x:Key="PanelBackgroundBrush" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="{StaticResource CardBackground}" />
+    <SolidColorBrush x:Key="ControlFillBrush" Color="{StaticResource ControlFill}" />
+    <SolidColorBrush x:Key="ControlHoverBrush" Color="{StaticResource ControlHover}" />
+    <SolidColorBrush x:Key="BorderSubtleBrush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource Divider}" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimary}" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondary}" />
+    <SolidColorBrush x:Key="TextDisabledBrush" Color="{StaticResource TextDisabled}" />
+    <SolidColorBrush x:Key="AccentPrimaryBrush" Color="{StaticResource AccentPrimary}" />
+    <SolidColorBrush x:Key="StatusSuccessBrush" Color="{StaticResource StatusSuccess}" />
+    <SolidColorBrush x:Key="StatusWarningBrush" Color="{StaticResource StatusWarning}" />
+    <SolidColorBrush x:Key="StatusDangerBrush" Color="{StaticResource StatusDanger}" />
+    <SolidColorBrush x:Key="StatusNeutralBrush" Color="{StaticResource StatusNeutral}" />
+    <SolidColorBrush x:Key="GridAltRowABrush" Color="{StaticResource GridAltRowA}" />
+    <SolidColorBrush x:Key="GridAltRowBBrush" Color="{StaticResource GridAltRowB}" />
+
+    <!-- Alias token cũ sang giá trị Fluent (giữ tên để không đụng Binding) -->
+    <Color x:Key="Bg0">#181818</Color>
+    <Color x:Key="Bg1">#202020</Color>
+    <Color x:Key="Bg2">#181818</Color>
+    <Color x:Key="Bg3">#272727</Color>
+    <Color x:Key="Bg4">#323232</Color>
+    <Color x:Key="Border1">#383838</Color>
+    <Color x:Key="Border2">#383838</Color>
+    <Color x:Key="Border3">#323232</Color>
+    <Color x:Key="Text1">#F3F3F3</Color>
+    <Color x:Key="Text2">#A0A0A0</Color>
+    <Color x:Key="Text3">#606060</Color>
+    <Color x:Key="ColorOK">#2EA043</Color>
+    <Color x:Key="ColorError">#DA3633</Color>
+    <Color x:Key="ColorWarn">#D29922</Color>
+    <Color x:Key="ColorAccent">#4CC2FF</Color>
+    <Color x:Key="ColorLog">#D0D7DE</Color>
+    <Color x:Key="ColorIdle">#606060</Color>
+    <Color x:Key="ColorRunning">#2EA043</Color>
+    <Color x:Key="ColorInfo">#4CC2FF</Color>
+    <Color x:Key="ColorDisconnected">#606060</Color>
+    <Color x:Key="BgLabel">#202020</Color>
+    <Color x:Key="ColorAccentBg">#283794FF</Color>
+    <Color x:Key="ColorAccentBorder">#4CC2FF</Color>
+
+    <SolidColorBrush x:Key="Bg0Brush" Color="{StaticResource AppBackground}" />
+    <SolidColorBrush x:Key="Bg1Brush" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="Bg2Brush" Color="{StaticResource AppBackground}" />
+    <SolidColorBrush x:Key="Bg3Brush" Color="{StaticResource CardBackground}" />
+    <SolidColorBrush x:Key="Bg4Brush" Color="{StaticResource ControlFill}" />
+    <SolidColorBrush x:Key="Border1Brush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="Border2Brush" Color="{StaticResource BorderSubtle}" />
+    <SolidColorBrush x:Key="Border3Brush" Color="{StaticResource ControlHover}" />
+    <SolidColorBrush x:Key="Text1Brush" Color="{StaticResource TextPrimary}" />
+    <SolidColorBrush x:Key="Text2Brush" Color="{StaticResource TextSecondary}" />
+    <SolidColorBrush x:Key="Text3Brush" Color="{StaticResource StatusNeutral}" />
+    <SolidColorBrush x:Key="ColorOKBrush" Color="{StaticResource StatusSuccess}" />
+    <SolidColorBrush x:Key="ColorErrorBrush" Color="{StaticResource StatusDanger}" />
+    <SolidColorBrush x:Key="ColorWarnBrush" Color="{StaticResource StatusWarning}" />
+    <SolidColorBrush x:Key="ColorAccentBrush" Color="{StaticResource AccentPrimary}" />
+    <SolidColorBrush x:Key="ColorLogBrush" Color="{StaticResource ColorLog}" />
+    <SolidColorBrush x:Key="ColorIdleBrush" Color="{StaticResource StatusNeutral}" />
+    <SolidColorBrush x:Key="ColorRunningBrush" Color="{StaticResource StatusSuccess}" />
+    <SolidColorBrush x:Key="ColorInfoBrush" Color="{StaticResource AccentPrimary}" />
+    <SolidColorBrush x:Key="ColorDisconnectedBrush" Color="{StaticResource StatusNeutral}" />
+    <SolidColorBrush x:Key="BgLabelBrush" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="ColorAccentBgBrush" Color="{StaticResource ColorAccentBg}" />
+    <SolidColorBrush x:Key="ColorAccentBorderBrush" Color="{StaticResource AccentPrimary}" />
+
+    <!-- Brush dùng chung cũ -->
+    <SolidColorBrush x:Key="OkGreenBrush" Color="{StaticResource StatusSuccess}" />
+    <SolidColorBrush x:Key="ErrorRedBrush" Color="{StaticResource StatusDanger}" />
+    <SolidColorBrush x:Key="ToolbarBackgroundBrush" Color="{StaticResource PanelBackground}" />
+    <SolidColorBrush x:Key="ToolbarBorderBrush" Color="{StaticResource BorderSubtle}" />
+
+    <!-- Typography -->
+    <FontFamily x:Key="FontUI">Segoe UI Variable, Segoe UI</FontFamily>
+    <FontFamily x:Key="FontMono">Cascadia Mono, Consolas</FontFamily>
+    <sys:Double x:Key="TypeDisplay">24</sys:Double>
+    <sys:Double x:Key="TypeTitle">18</sys:Double>
+    <sys:Double x:Key="TypeSubtitle">14</sys:Double>
+    <sys:Double x:Key="TypeBody">13</sys:Double>
+    <sys:Double x:Key="TypeCaption">11</sys:Double>
+    <sys:Double x:Key="TypeMono">13</sys:Double>
+
+    <!-- Geometry: lưới 4px; 4 = badge, 6 = control, 8 = card/panel -->
+    <CornerRadius x:Key="RadiusXS">4</CornerRadius>
+    <CornerRadius x:Key="RadiusS">4</CornerRadius>
+    <CornerRadius x:Key="RadiusM">6</CornerRadius>
+    <CornerRadius x:Key="RadiusL">8</CornerRadius>
+    <CornerRadius x:Key="RadiusXL">8</CornerRadius>
+    <CornerRadius x:Key="RadiusHeader">8,8,0,0</CornerRadius>
+
+    <sys:Double x:Key="RowHeightCompact">32</sys:Double>
+    <sys:Double x:Key="RowHeightComfortable">32</sys:Double>
+    <sys:Double x:Key="HeaderHeight">32</sys:Double>
+    <sys:Double x:Key="TopBarHeight">44</sys:Double>
+    <sys:Double x:Key="StatusBarHeight">28</sys:Double>
+    <sys:Double x:Key="SidebarWidth">240</sys:Double>
+    <sys:Double x:Key="SidebarRailWidth">64</sys:Double>
+
+</ResourceDictionary>

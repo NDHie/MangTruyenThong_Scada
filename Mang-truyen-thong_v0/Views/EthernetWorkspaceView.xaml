@@ -1,0 +1,499 @@
+<UserControl x:Class="MangTruyenThong.Views.EthernetWorkspaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:vm="clr-namespace:MangTruyenThong.ViewModels"
+             xmlns:views="clr-namespace:MangTruyenThong.Views"
+             xmlns:converters="clr-namespace:MangTruyenThong.Converters"
+             mc:Ignorable="d" 
+             d:DesignHeight="850" d:DesignWidth="1360"
+             Background="{StaticResource Bg2Brush}"
+             Foreground="{StaticResource Text1Brush}">
+
+    <UserControl.Resources>
+        <!-- Converters -->
+        <converters:PointCollectionToPointsConverter x:Key="PointsConverter" />
+        <converters:CountToVisibilityConverter x:Key="CountToVisConverter" />
+        <converters:DirectionToBrushConverter x:Key="DirectionToBrushConverter" />
+        <converters:LogTextToBrushConverter x:Key="LogTextToBrushConverter" />
+
+        <!-- Card Style (đồng bộ RadiusL 8px cho 4 KPI Cards) -->
+        <Style x:Key="MiniCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Bg3Brush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Border2Brush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusL}" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+
+        <Style x:Key="MiniHeaderStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource FontUI}" />
+            <Setter Property="FontSize" Value="{StaticResource TypeCaption}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource Text2Brush}" />
+            <Setter Property="Margin" Value="0,0,0,3" />
+        </Style>
+    </UserControl.Resources>
+
+    <!-- BỐ CỤC ĐỒNG NHẤT 3 TẦNG:
+         0. Header Toolbar (Cao 38-42px)
+         1. Packet Stream DataGrid (Bảng tin dòng chảy gói tin Wireshark)
+         2. GridSplitter co giãn (4px)
+         3. Khung nhìn Camera Viewport 1280x960 & Dashboard Thị Giác Máy -->
+    <Grid Background="{StaticResource Bg2Brush}">
+        <Grid.RowDefinitions>
+            <!-- 0. Header Toolbar -->
+            <RowDefinition Height="Auto" />
+            <!-- 1. Bảng tin dòng chảy gói tin Ethernet (khóa 52%) -->
+            <RowDefinition Height="0.5*" MinHeight="180" />
+            <!-- 2. GridSplitter co giãn (4px) -->
+            <RowDefinition Height="4" />
+            <!-- 3. Camera Viewport & Thị giác máy (khóa 48%) -->
+            <RowDefinition Height="0.5*" MinHeight="220" />
+        </Grid.RowDefinitions>
+
+        <!-- ==================== 0. HEADER TOOLBAR ETHERNET (CHUNG COMPONENT 2 TẦNG) ==================== -->
+        <views:ProtocolHeaderBar Grid.Row="0"
+                                 ChannelTitle="Kênh Ethernet"
+                                 ChannelSubtitle="Matrix 220 · TCP"
+                                 ChannelToolTip="Kênh Ethernet — Matrix 220 • TCP Socket"
+                                 ConnectCommand="{Binding ConnectCommand}"
+                                 ConnectButtonText="{Binding ConnectButtonText, FallbackValue='Kết nối TCP'}"
+                                 IsChannelConnected="{Binding IsConnected}"
+                                 ScanCommand="{Binding TriggerCommand}"
+                                 ScanButtonText="Quét (T)"
+                                 ScanToolTip="Gửi mã ASCII 'T' (0x54) qua cổng 51236 để kích hoạt quét (cần Kết nối TCP trước)">
+            <views:ProtocolHeaderBar.ConfigContent>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="IP:" FontFamily="{StaticResource FontUI}" FontWeight="SemiBold" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <ComboBox ItemsSource="{Binding RecentIps}"
+                              Text="{Binding SelectedIp, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay}"
+                              IsEditable="True"
+                              Width="132" Height="32" Padding="8,2"
+                              VerticalContentAlignment="Center"
+                              FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeBody}"
+                              Margin="0,0,8,0" />
+
+                    <TextBlock Text="Lệnh:" FontFamily="{StaticResource FontUI}" FontWeight="SemiBold" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Text="{Binding ControlPort, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="62" Height="32" FontSize="{StaticResource TypeBody}" FontFamily="{StaticResource FontMono}"
+                             VerticalContentAlignment="Center" HorizontalContentAlignment="Center" Margin="0,0,8,0" />
+
+                    <TextBlock Text="Ảnh:" FontFamily="{StaticResource FontUI}" FontWeight="SemiBold" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBox Text="{Binding ImagePort, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="56" Height="32" FontSize="{StaticResource TypeBody}" FontFamily="{StaticResource FontMono}"
+                             VerticalContentAlignment="Center" HorizontalContentAlignment="Center" Margin="0,0,6,0" />
+                </StackPanel>
+            </views:ProtocolHeaderBar.ConfigContent>
+
+            <views:ProtocolHeaderBar.ExtraStatsContent>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Style="{StaticResource StatBadgeBaseStyle}" Margin="0,0,6,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{Binding ImageChannelStatusBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding ImageChannelStatusText}" FontSize="{StaticResource TypeCaption}" FontFamily="{StaticResource FontUI}" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource StatBadgeBaseStyle}" Margin="0">
+                        <TextBlock FontSize="{StaticResource TypeBody}" FontFamily="{StaticResource FontMono}" FontWeight="SemiBold" VerticalAlignment="Center">
+                            <Run Text="Cổng: " Foreground="{StaticResource Text2Brush}" /><Run Text="51236 / 1000" Foreground="{StaticResource Text1Brush}" FontWeight="Bold" />
+                        </TextBlock>
+                    </Border>
+                </StackPanel>
+            </views:ProtocolHeaderBar.ExtraStatsContent>
+        </views:ProtocolHeaderBar>
+
+        <!-- ==================== 1. BẢNG TIN DÒNG CHẢY GÓI TIN ETHERNET ==================== -->
+        <Border Grid.Row="1" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="30" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Background="{StaticResource Bg0Brush}" Padding="10,2">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Dòng chảy gói tin" ToolTip="Dòng chảy gói tin Ethernet — Datalogic Matrix 220 • TCP/IP"
+                                       FontFamily="{StaticResource FontUI}" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <TextBlock Text="Nhấp đúp để giải mã • Nhấp đơn để xem ảnh" ToolTip="Nhấp đúp một dòng để mở bộ giải mã gói tin &amp; đối chiếu từng byte | Nhấp đơn để xem lại ảnh" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding EthernetFrames.Count, StringFormat='({0} gói tin)'}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" Margin="0,0,8,0" />
+                    </Grid>
+                </Border>
+
+                <DataGrid Grid.Row="1" x:Name="EthernetDataGrid"
+                          ItemsSource="{Binding EthernetFramesView}" SelectedItem="{Binding SelectedFrame, Mode=TwoWay}"
+                          MouseDoubleClick="OnEthernetDataGrid_MouseDoubleClick"
+                          Style="{StaticResource WorkspaceDataGridStyle}"
+                          RowBackground="{StaticResource GridAltRowABrush}"
+                          AlternatingRowBackground="{StaticResource GridAltRowBBrush}"
+                          RowHeight="32">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="No." Binding="{Binding SequenceNumber}" Width="38" />
+                        <DataGridTextColumn Header="Thời gian" Binding="{Binding TimeString}" Width="85" />
+                        <DataGridTextColumn Header="Chiều" Binding="{Binding Direction}" Width="50">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontWeight" Value="Bold" />
+                                    <Setter Property="HorizontalAlignment" Value="Center" />
+                                    <Setter Property="Foreground" Value="{Binding Direction, Converter={StaticResource DirectionToBrushConverter}}" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="Nguồn ➔ Đích" Binding="{Binding SourceDestination}" Width="145" />
+                        <DataGridTextColumn Header="Loại khung" Binding="{Binding FrameType}" Width="115" />
+                        <DataGridTextColumn Header="Độ dài" Binding="{Binding Length, StringFormat='{}{0} B'}" Width="55" />
+                        <DataGridTextColumn Header="Mã Hex" Binding="{Binding RawHexString}" Width="160">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontFamily" Value="{StaticResource FontMono}" />
+                                    <Setter Property="Foreground" Value="{StaticResource ColorAccentBrush}" />
+                                    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                    <Setter Property="ToolTip" Value="{Binding RawHexString}" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="Bóc tách" Binding="{Binding ParsedSummary}" Width="*" MinWidth="240" />
+                        <DataGridTextColumn Header="Độ trễ (Δt)" Binding="{Binding LatencyText}" Width="75">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontFamily" Value="{StaticResource FontMono}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                    <Setter Property="Foreground" Value="{StaticResource ColorWarnBrush}" />
+                                    <Setter Property="HorizontalAlignment" Value="Right" />
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="Trạng thái" Binding="{Binding StatusText}" Width="95"
+                                            ElementStyle="{StaticResource FrameStatusTextStyle}" />
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <!-- Empty state: đồng bộ chữ với RS-485 & RS-422 -->
+                <TextBlock Grid.Row="1"
+                           Text="Chưa có khung tin"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           IsHitTestVisible="False">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyStateTextStyle}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding EthernetFrames.Count}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+
+                            </Grid>
+        </Border>
+
+        <!-- ==================== 2. GRIDSPLITTER CO GIÃN ==================== -->
+        <GridSplitter Grid.Row="2" Height="4" HorizontalAlignment="Stretch" Background="{StaticResource Border1Brush}" ResizeBehavior="PreviousAndNext" Cursor="SizeNS" />
+
+        <!-- ==================== 3. KHUNG NHÌN CAMERA & THỊ GIÁC MÁY ==================== -->
+        <Grid Grid.Row="3" Background="{StaticResource Bg2Brush}" Margin="8,4,8,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1*" MinWidth="340" /> <!-- Cột trái 50%: Khung nhìn Camera -->
+                <ColumnDefinition Width="4" />                <!-- GridSplitter dọc -->
+                <ColumnDefinition Width="1*" MinWidth="340" /> <!-- Cột phải 50%: Thị giác máy & Benchmark -->
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== CỘT TRÁI: CAMERA LIVE VIEWPORT 1280x960 ===== -->
+            <Border Grid.Column="0" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusXL}" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="32" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="26" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Header Viewport -->
+                    <Border Grid.Row="0" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,0,0,1" Padding="10,2">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Khung nhìn Camera" ToolTip="Khung nhìn Camera Matrix 220 (CMOS 1.2 MP • 1280×960)"
+                                           FontFamily="{StaticResource FontUI}" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock Text="Tọa độ 4 góc" ToolTip="Tọa độ 4 góc polygon phủ trực tiếp thời gian thực" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Button Content="Xóa view" Command="{Binding ClearViewCommand}" Style="{StaticResource DarkButtonBase}" Height="24" Padding="8,0" FontSize="{StaticResource TypeCaption}" Margin="0,0,6,0" />
+                                <Button Content="Đổi thư mục" Command="{Binding BrowseSaveFolderCommand}" Style="{StaticResource DarkButtonBase}" Height="24" Padding="8,0" FontSize="{StaticResource TypeCaption}" ToolTip="{Binding SaveFolder}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Viewport Content: Live Image & Green Glowing Polygon Overlay -->
+                    <Grid Grid.Row="1" Background="{StaticResource Bg0Brush}">
+                        <Viewbox Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Viewbox.Style>
+                                <Style TargetType="Viewbox">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LatestImage}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Viewbox.Style>
+                            <Grid Width="1280" Height="960">
+                                <!-- Live Image Display -->
+                                <Image Source="{Binding LatestImage}" RenderOptions.BitmapScalingMode="HighQuality" />
+
+                                <!-- Canvas Overlay for Corners (Bounding Polygon) & Symbology -->
+                                <Canvas Width="1280" Height="960" IsHitTestVisible="False"
+                                        Visibility="{Binding LastCorners.Count, Converter={StaticResource CountToVisConverter}}">
+                                    <!-- Polygon connecting 4 corners -->
+                                    <!-- alpha tint có chủ đích — giữ nguyên #2800FF66 -->
+                                    <Polygon Points="{Binding LastCorners, Converter={StaticResource PointsConverter}}"
+                                             Stroke="{StaticResource ColorOKBrush}"
+                                             StrokeThickness="4"
+                                             Fill="#2800FF66" />
+
+                                    <!-- Corner markers (circles) -->
+                                    <ItemsControl ItemsSource="{Binding LastCorners}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <Canvas Width="1280" Height="960" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemContainerStyle>
+                                            <Style TargetType="ContentPresenter">
+                                                <Setter Property="Canvas.Left" Value="{Binding X}" />
+                                                <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                                            </Style>
+                                        </ItemsControl.ItemContainerStyle>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Ellipse Width="16" Height="16"
+                                                         Fill="{StaticResource ColorOKBrush}"
+                                                         Stroke="{StaticResource Bg0Brush}"
+                                                         StrokeThickness="3">
+                                                    <Ellipse.RenderTransform>
+                                                        <TranslateTransform X="-8" Y="-8" />
+                                                    </Ellipse.RenderTransform>
+                                                </Ellipse>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Symbology & Barcode tag near corner -->
+                                    <!-- alpha tint có chủ đích — giữ nguyên #E60D0D0D -->
+                                    <Border Background="#E60D0D0D" BorderBrush="{StaticResource ColorOKBrush}" BorderThickness="2" CornerRadius="{StaticResource RadiusM}" Padding="8,3"
+                                            Canvas.Left="{Binding LastCorners[0].X}"
+                                            Canvas.Top="{Binding LastCorners[0].Y}">
+                                        <Border.RenderTransform>
+                                            <TranslateTransform X="12" Y="-34" />
+                                        </Border.RenderTransform>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding LastSymbology}" FontSize="{StaticResource TypeSubtitle}" FontWeight="Bold" Foreground="{StaticResource ColorOKBrush}" FontFamily="{StaticResource FontMono}" Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding LastBarcode}" FontSize="{StaticResource TypeSubtitle}" FontWeight="Bold" Foreground="{StaticResource ColorOKBrush}" FontFamily="{StaticResource FontMono}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Canvas>
+                            </Grid>
+                        </Viewbox>
+
+                        <!-- Viewfinder Placeholder when no image is loaded -->
+                        <Border Background="{StaticResource Bg4Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusXL}" Padding="24,18"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding LatestImage}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock Text="⌖" FontSize="{StaticResource TypeDisplay}" Foreground="{StaticResource Text3Brush}" HorizontalAlignment="Center" Margin="0,0,0,4" />
+                                <TextBlock Text="Chưa có khung ảnh" ToolTip="Chưa có dữ liệu khung ảnh (Port 1000)" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" FontWeight="SemiBold" Foreground="{StaticResource Text2Brush}" HorizontalAlignment="Center" />
+                                <TextBlock Text="Nhấn Quét (T) để nhận ảnh" ToolTip="Nhấn [Quét (T)] để nhận ảnh và bóc tách tọa độ không gian" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text3Brush}" HorizontalAlignment="Center" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Footer: Mở nhanh thư mục ảnh (đường dẫn đầy đủ hiển thị trong Tooltip, tránh phô đường dẫn ổ cứng thô & trùng nút) -->
+                    <Border Grid.Row="2" Background="{StaticResource Bg0Brush}" Padding="10,2" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,1,0,0">
+                        <Grid>
+                            <TextBlock Text="Ảnh lưu tự động trong thư mục làm việc" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding SaveFolder}" />
+                            <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip="{Binding SaveFolder}">
+                                <Hyperlink Command="{Binding OpenSaveFolderCommand}" Foreground="{StaticResource ColorAccentBrush}" TextDecorations="None">
+                                    <Run Text="Mở thư mục" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" FontWeight="SemiBold" />
+                                </Hyperlink>
+                            </TextBlock>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- GridSplitter dọc -->
+            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="{StaticResource Border1Brush}" ResizeBehavior="PreviousAndNext" Cursor="SizeWE" />
+
+            <!-- ===== CỘT PHẢI: KHỐI THỊ GIÁC MÁY & BENCHMARK (thẳng hàng trục header 32px với Camera bên trái) ===== -->
+            <Border Grid.Column="2" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusXL}" ClipToBounds="True">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="32" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,0,0,1" Padding="10,2">
+                        <Grid>
+                            <TextBlock Text="Thị giác máy &amp; Benchmark" FontFamily="{StaticResource FontUI}" FontWeight="SemiBold" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding BenchmarkStatus}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="220" ToolTip="{Binding BenchmarkStatus}" />
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="1" Margin="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" /> <!-- 4 Telemetry Cards -->
+                            <RowDefinition Height="Auto" /> <!-- Benchmark Control Bar -->
+                            <RowDefinition Height="*" />    <!-- Live Stream Terminal -->
+                        </Grid.RowDefinitions>
+
+                <!-- 1. 4 TELEMETRY CARDS (đồng bộ 100% cỡ chữ số chính, baseline đơn vị và RadiusL) -->
+                <Grid Grid.Row="0" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.45*" />
+                        <ColumnDefinition Width="1.05*" />
+                        <ColumnDefinition Width="1.05*" />
+                        <ColumnDefinition Width="1.45*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Card 1: Mã vừa quét -->
+                    <Border Grid.Column="0" Style="{StaticResource MiniCardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Mã vừa quét" Style="{StaticResource MiniHeaderStyle}" />
+                            <TextBlock Text="{Binding LastBarcode, FallbackValue='---'}" FontSize="{StaticResource TypeTitle}" FontWeight="Bold" Foreground="{StaticResource ColorAccentBrush}" FontFamily="{StaticResource FontMono}" TextTrimming="CharacterEllipsis" ToolTip="{Binding LastBarcode}" />
+                            <TextBlock Text="{Binding LastSymbology, StringFormat='Loại: {0}'}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Card 2: Kết quả đọc -->
+                    <Border Grid.Column="1" Style="{StaticResource MiniCardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Kết quả đọc" Style="{StaticResource MiniHeaderStyle}" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <TextBlock Text="{Binding TotalScanCount}" FontSize="{StaticResource TypeTitle}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" FontFamily="{StaticResource FontMono}" VerticalAlignment="Bottom" />
+                                <TextBlock Text="lần" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Bottom" Margin="4,0,0,2" />
+                            </StackPanel>
+                            <TextBlock FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Margin="0,2,0,0">
+                                <Run Text="{Binding GoodReadCount}" Foreground="{StaticResource ColorOKBrush}" FontWeight="Bold" />
+                                <Run Text="OK · " Foreground="{StaticResource Text2Brush}" />
+                                <Run Text="{Binding NoReadCount}" Foreground="{StaticResource ColorErrorBrush}" FontWeight="Bold" />
+                                <Run Text="NG" Foreground="{StaticResource Text2Brush}" />
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Card 3: Độ trễ Δt -->
+                    <Border Grid.Column="2" Style="{StaticResource MiniCardStyle}">
+                        <StackPanel>
+                            <TextBlock Text="Độ trễ (Δt)" Style="{StaticResource MiniHeaderStyle}" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <TextBlock Text="{Binding LastLatencyMs, StringFormat='{}{0:F1}'}" FontSize="{StaticResource TypeTitle}" FontWeight="Bold" Foreground="{StaticResource ColorAccentBrush}" FontFamily="{StaticResource FontMono}" VerticalAlignment="Bottom" />
+                                <TextBlock Text="ms" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Bottom" Margin="4,0,0,2" />
+                            </StackPanel>
+                            <TextBlock Text="Tx ➔ Rx Decode" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Card 4: Độ trễ TB & Min/Max + Tâm -->
+                    <Border Grid.Column="3" Style="{StaticResource MiniCardStyle}" Margin="0">
+                        <StackPanel>
+                            <TextBlock Text="Độ trễ TB (ms)" Style="{StaticResource MiniHeaderStyle}" />
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <TextBlock Text="{Binding AvgLatencyMs, StringFormat='{}{0:F1}'}" FontSize="{StaticResource TypeTitle}" FontWeight="Bold" Foreground="{StaticResource ColorWarnBrush}" FontFamily="{StaticResource FontMono}" VerticalAlignment="Bottom" />
+                                <TextBlock Text="ms" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Bottom" Margin="4,0,0,2" />
+                            </StackPanel>
+                            <TextBlock FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding SpatialCenter}">
+                                <Run Text="{Binding MinLatencyMs, StringFormat='Min {0:F1}'}" Foreground="{StaticResource ColorOKBrush}" />
+                                <Run Text=" · " Foreground="{StaticResource Text3Brush}" />
+                                <Run Text="{Binding MaxLatencyMs, StringFormat='Max {0:F1}'}" Foreground="{StaticResource ColorErrorBrush}" />
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- 2. BENCHMARK CONTROL BAR -->
+                <Border Grid.Row="1" Background="{StaticResource Bg3Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="10,7" Margin="0,0,0,8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Kiểm thử N lần:" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" FontWeight="SemiBold" Foreground="{StaticResource Text2Brush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Text="{Binding BenchmarkN, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Width="50" MinHeight="30" FontSize="{StaticResource TypeBody}" FontFamily="{StaticResource FontMono}"
+                                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,0,8,0" />
+                            <Button Content="Chạy benchmark" Command="{Binding RunBenchmarkCommand}"
+                                    Style="{StaticResource ButtonPrimaryStyle}" Height="30" Padding="12,0" FontSize="{StaticResource TypeBody}" />
+                        </StackPanel>
+
+                        <TextBlock Grid.Column="1" Text="{Binding BenchmarkStatus}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding BenchmarkStatus}" />
+
+                        <Button Grid.Column="2" Content="Xóa nhật ký" Command="{Binding ClearLogsCommand}"
+                                Style="{StaticResource DarkButtonBase}" Height="30" Padding="10,0" FontSize="{StaticResource TypeCaption}" />
+                    </Grid>
+                </Border>
+
+                <!-- 3. LIVE STREAM & RAW EVENT TERMINAL -->
+                <Border Grid.Row="2" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="28" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0" Background="{StaticResource Bg1Brush}" Padding="10,2" BorderBrush="{StaticResource Border1Brush}" BorderThickness="0,0,0,1" CornerRadius="7,7,0,0">
+                            <Grid>
+                                <TextBlock Text="Nhật ký sự kiện" ToolTip="Nhật ký Raw Stream &amp; sự kiện Ethernet" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding ScanLogs.Count, StringFormat='{}{0} mục'}" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource Text2Brush}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+
+                        <ListBox Grid.Row="1" ItemsSource="{Binding ScanLogs}"
+                                 Background="Transparent" BorderThickness="0" Padding="4,4"
+                                 VerticalAlignment="Top"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 VirtualizingStackPanel.IsVirtualizing="True"
+                                 VirtualizingStackPanel.VirtualizationMode="Recycling">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}"
+                                               Foreground="{Binding Converter={StaticResource LogTextToBrushConverter}}"
+                                               TextWrapping="NoWrap" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="6,1" />
+                                    <Setter Property="MinHeight" Value="16" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <ContentPresenter />
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                        </ListBox>
+                    </Grid>
+                </Border>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,373 @@
+<UserControl x:Class="MangTruyenThong.Views.EthernetSnifferView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             d:DesignHeight="720" d:DesignWidth="1120"
+             Background="{StaticResource Bg2Brush}">
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="6" />
+            <RowDefinition Height="Auto" MinHeight="0" MaxHeight="320" />
+        </Grid.RowDefinitions>
+
+        <!-- 1. HEADER + HEAD-TO-HEAD METRICS -->
+        <Border Grid.Row="0" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border2Brush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="14,10" Margin="0,0,0,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="{StaticResource ColorAccentBrush}" CornerRadius="{StaticResource RadiusS}" Padding="6,2" Margin="0,0,8,0">
+                            <TextBlock Text="SHARPPCAP" FontSize="{StaticResource TypeCaption}" FontWeight="Bold" Foreground="#FFFFFF" />
+                        </Border>
+                        <TextBlock Text="Ethernet Sniffer" ToolTip="Ethernet Packet Sniffer (PLC FX5U ↔ HMI GS2107)" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeTitle}" FontWeight="Bold" Foreground="{StaticResource Text1Brush}" />
+                    </StackPanel>
+                    <TextBlock Text="Port Mirroring • MELSOFT/SLMP • Modbus TCP 502" ToolTip="Bắt gói thụ động qua Port Mirroring (TP-Link ES205G) • Phân tích MELSOFT (57 00 / D7 00), SLMP (3E/4E) &amp; Modbus TCP (502 - Gateway)" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" Margin="0,3,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusXL}" Padding="10,5" Margin="0,0,6,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{Binding SnifferStatusBrush}" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding SnifferStatusText}" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{Binding SnifferStatusBrush}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusXL}" Padding="10,5" Margin="0,0,6,0"
+                            ToolTipService.ShowDuration="15000">
+                        <Border.ToolTip>
+                            <TextBlock FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}"><Run Text="TB/gói: " /><Run Text="{Binding AvgFrameBytes, StringFormat='{}{0:F0} B'}" /></TextBlock>
+                        </Border.ToolTip>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Tổng: " FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" />
+                            <TextBlock Text="{Binding PacketCount, StringFormat='{}{0:N0} gói'}" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{StaticResource ColorAccentBrush}" FontFamily="{StaticResource FontMono}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusXL}" Padding="10,5" Margin="0,0,6,0"
+                            ToolTip="Độ trễ khứ hồi trung bình (Round-Trip Time) đo qua Ethernet Sniffer">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="RTT TB: " FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" />
+                            <TextBlock Text="{Binding AvgRttMs, StringFormat='{}{0:F2} ms'}" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{StaticResource ColorWarnBrush}" FontFamily="{StaticResource FontMono}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusXL}" Padding="10,5">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Tốc độ: " FontSize="{StaticResource TypeBody}" Foreground="{StaticResource Text2Brush}" />
+                            <TextBlock Text="{Binding PacketsPerSecond, StringFormat='{}{0:F1} pkt/s'}" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{StaticResource ColorOKBrush}" FontFamily="{StaticResource FontMono}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 2. TOOLBAR: CARD MẠNG & BỘ LỌC BPF -->
+        <Border Grid.Row="1" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border2Brush}"
+                BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="12,10" Margin="0,0,0,8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Card mạng -->
+                <Grid Grid.Row="0" Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="85" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0" Text="Card mạng:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" FontSize="{StaticResource TypeBody}" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding NetworkDevices}" SelectedItem="{Binding SelectedDevice}"
+                              MinHeight="34" Padding="10,4" VerticalContentAlignment="Center" Margin="0,0,8,0"
+                              HorizontalAlignment="Left" MaxWidth="660" ToolTip="{Binding SelectedDevice.DisplayText}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="{StaticResource Bg4Brush}" BorderBrush="{StaticResource Border3Brush}" BorderThickness="1" CornerRadius="4" Padding="6,1" Margin="0,0,8,0" VerticalAlignment="Center"
+                                            Visibility="{Binding FriendlyName, Converter={StaticResource StringToVisibilityConverter}}">
+                                        <TextBlock Text="{Binding FriendlyName}" FontWeight="SemiBold" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource ColorAccentBrush}" VerticalAlignment="Center" />
+                                    </Border>
+                                    <TextBlock Text="{Binding Description}" FontFamily="{StaticResource FontUI}" Foreground="{StaticResource Text1Brush}" FontSize="{StaticResource TypeBody}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding IpAddress, StringFormat='(IP: {0})'}" FontFamily="{StaticResource FontMono}" Foreground="{StaticResource ColorOKBrush}" FontSize="{StaticResource TypeCaption}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Grid.Column="2" Content="Làm mới" Command="{Binding RefreshDevicesCommand}" Style="{StaticResource DarkButtonBase}" Height="32" Padding="12,0" />
+                </Grid>
+
+                <!-- Cảnh báo Bridge -->
+                <Border Grid.Row="1" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource ColorWarnBrush}" BorderThickness="1" CornerRadius="{StaticResource RadiusXL}" Padding="10,6" Margin="0,0,0,6"
+                        Visibility="{Binding IsBridgeWarningVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="Chú ý: Chọn Card LAN/USB-LAN, không dùng Network Bridge." ToolTip="Bạn đang chọn card ảo [Network Bridge]. Vui lòng chọn trực tiếp Card LAN hoặc USB-LAN cắm cổng Port Mirroring trên ES205G."
+                               Foreground="{StaticResource ColorWarnBrush}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" TextWrapping="Wrap" />
+                </Border>
+
+                <!-- BPF Filter & Actions -->
+                <Grid Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="85" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Grid.Column="0" Text="Bộ lọc BPF:" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource Text1Brush}" FontSize="{StaticResource TypeBody}" />
+                    <TextBox Grid.Column="1" Text="{Binding BpfFilter, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource DarkTextBox}" Height="32" FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeBody}" IsEnabled="{Binding IsCapturing, Converter={StaticResource InverseBoolConverter}}" />
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center">
+                        <Button Content="Tất cả" Command="{Binding SetFilterAllCommand}" Style="{StaticResource DarkButtonBase}" Height="32" Padding="10,0" Margin="0,0,4,0" ToolTip="Hiện tất cả gói tin, không áp dụng bộ lọc BPF." />
+                        <Button Content="Chỉ PLC FX5U" Command="{Binding SetFilterPlcOnlyCommand}" Style="{StaticResource DarkButtonBase}" Height="32" Padding="10,0" Margin="0,0,4,0" ToolTip="Chỉ hiện gói tin trao đổi với PLC FX5U (host 192.168.3.250)." />
+                        <Expander Header="Bộ lọc nâng cao" IsExpanded="False" VerticalAlignment="Center" Margin="2,0,8,0"
+                                  Foreground="{StaticResource Text2Brush}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" Cursor="Hand"
+                                  ToolTip="MELSOFT/SLMP • PLC &amp; HMI • Port 5007 • Modbus TCP 502">
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button Content="MELSOFT/SLMP" Command="{Binding SetFilterMelsoftCommand}" Style="{StaticResource DarkButtonBase}" Height="30" Padding="8,0" Margin="0,0,4,0" ToolTip="Chỉ hiện gói tin MELSOFT/SLMP trên các cổng 5001, 5002, 5006, 5007, 5551, 5562, 49152." />
+                                <Button Content="PLC &amp; HMI .10" Command="{Binding SetFilterPlcHmiCommand}" Style="{StaticResource DarkButtonBase}" Height="30" Padding="8,0" Margin="0,0,4,0" ToolTip="Chỉ hiện lưu lượng trao đổi giữa PLC FX5U và HMI GS2107 (.10)." />
+                                <Button Content="Port 5007" Command="{Binding SetFilterSlmpCommand}" Style="{StaticResource DarkButtonBase}" Height="30" Padding="8,0" Margin="0,0,4,0" ToolTip="Chỉ hiện gói tin SLMP qua cổng 5007." />
+                                <Button Content="Modbus TCP (502)" Command="{Binding SetFilterModbusTcpCommand}" Style="{StaticResource DarkButtonBase}" Height="30" Padding="8,0" ToolTip="Chỉ hiện gói tin Modbus TCP qua cổng 502 (ESP32 Gateway)." />
+                            </StackPanel>
+                        </Expander>
+                        <CheckBox IsChecked="{Binding OnlyMeaningfulPackets}" Content="Ẩn poll lặp" Style="{StaticResource DarkCheckBox}"
+                                  Foreground="{StaticResource Text2Brush}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeCaption}" FontWeight="SemiBold"
+                                  VerticalAlignment="Center"
+                                  ToolTip="Ẩn các gói TCP ACK thuần và các khung poll lặp lại giống hệt nhau; giữ lại gói Write, Exception và gói có dữ liệu thay đổi." />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="8,0,0,0">
+                        <Button Content="Bắt đầu" Command="{Binding StartCaptureCommand}" Style="{StaticResource ButtonSuccessStyle}" Height="32" MinWidth="84" Margin="0,0,6,0" />
+                        <Button Content="Dừng" Command="{Binding StopCaptureCommand}" Style="{StaticResource ButtonDangerStyle}" Height="32" MinWidth="72" Margin="0,0,6,0" />
+                        <Button Content="Xóa" Command="{Binding ClearPacketsCommand}" Style="{StaticResource DarkButtonBase}" Height="32" MinWidth="60" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Status Log (thuần trạng thái, tách biệt khỏi vùng lọc) -->
+                <Border Grid.Row="3" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusM}" Padding="10,5" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding StatusLog}" Foreground="{StaticResource Text2Brush}" FontFamily="{StaticResource FontUI}" FontSize="{StaticResource TypeBody}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding StatusLog}" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- 3. BẢNG GÓI TIN (bọc Grid để chèn empty-state không đổi layout) -->
+        <Grid Grid.Row="2">
+        <Border Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="2">
+            <DataGrid ItemsSource="{Binding CapturedPackets}"
+                      SelectedItem="{Binding SelectedPacket}"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      SelectionMode="Single"
+                      Background="Transparent"
+                      BorderThickness="0"
+                      RowBackground="{StaticResource GridAltRowABrush}"
+                      AlternatingRowBackground="{StaticResource GridAltRowBBrush}"
+                      Foreground="{StaticResource Text1Brush}"
+                      GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="{StaticResource Border1Brush}"
+                      HeadersVisibility="Column"
+                      FontFamily="{StaticResource FontMono}"
+                      FontSize="12"
+                      RowHeight="28"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling">
+
+                <DataGrid.ColumnHeaderStyle>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="{StaticResource Bg3Brush}" />
+                        <Setter Property="Foreground" Value="{StaticResource Text2Brush}" />
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="FontSize" Value="{StaticResource TypeCaption}" />
+                        <Setter Property="Padding" Value="8,6" />
+                        <Setter Property="BorderBrush" Value="{StaticResource Border2Brush}" />
+                        <Setter Property="BorderThickness" Value="0,0,1,1" />
+                    </Style>
+                </DataGrid.ColumnHeaderStyle>
+
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Setter Property="Background" Value="{StaticResource Bg1Brush}" />
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="{StaticResource ColorAccentBgBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{StaticResource Bg3Brush}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
+
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="#" Binding="{Binding Id}" Width="55" />
+                    <DataGridTextColumn Header="Thời gian" Binding="{Binding Timestamp}" Width="95" />
+                    <DataGridTextColumn Header="Nguồn" Binding="{Binding Source}" Width="165" />
+                    <DataGridTextColumn Header="Đích" Binding="{Binding Destination}" Width="165" />
+                    <DataGridTemplateColumn Header="Giao thức" Width="120">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Protocol}" FontWeight="Bold" Margin="4,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource Text2Brush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSlmpProtocol}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource ColorWarnBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Độ dài" Binding="{Binding Length, StringFormat='{}{0} B'}" Width="65" />
+                    <DataGridTemplateColumn Header="Tóm tắt" Width="*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Summary}" Margin="4,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRequestPacket}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource ColorWarnBrush}" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsResponsePacket}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource ColorOKBrush}" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+                    </Border>
+
+            <TextBlock Text="Chưa có gói tin — nhấn BẮT ĐẦU để thu lưu lượng Port Mirroring."
+                       IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyStateTextStyle}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding PacketCount}" Value="0">
+                                <Setter Property="Visibility" Value="Visible" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+        </Grid>
+
+        <GridSplitter Grid.Row="3" Height="6" HorizontalAlignment="Stretch" Background="Transparent" Cursor="SizeNS" />
+
+        <!-- 4. HEX DUMP & ASCII: thu gọn khi chưa chọn gói tin -->
+        <Border Grid.Row="4" Height="36" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="10,6">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedPacket}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <TextBlock Text="Chọn gói tin để xem Hex Dump &amp; tầng OSI." Foreground="{StaticResource Text3Brush}" FontSize="{StaticResource TypeCaption}" FontStyle="Italic" VerticalAlignment="Center" />
+        </Border>
+
+        <Border Grid.Row="4" MinHeight="140" Background="{StaticResource Bg1Brush}" BorderBrush="{StaticResource Border2Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusL}" Padding="12,8">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding SelectedPacket}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,6">
+                    <TextBlock Text="PAYLOAD / HEX DUMP" ToolTip="Chi tiết payload gói tin được chọn (Hex Dump &amp; ASCII)" FontSize="{StaticResource TypeBody}" FontWeight="Bold" Foreground="{StaticResource Text2Brush}" />
+                    <TextBlock Text="{Binding SelectedPacket.Summary}" HorizontalAlignment="Right" FontSize="{StaticResource TypeBody}" Foreground="{StaticResource ColorAccentBrush}" FontFamily="{StaticResource FontMono}" />
+                </Grid>
+
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.15*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="1.85*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Trái: Cây cấu trúc 4 tầng OSI kiểu Wireshark -->
+                    <Border Grid.Column="0" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusM}" Padding="8,6">
+                        <Grid>
+                            <TextBlock Text="Chọn gói tin để xem tầng OSI" ToolTip="Chọn một gói tin ở bảng trên để xem cấu trúc tầng OSI"
+                                       Foreground="{StaticResource Text3Brush}" FontSize="{StaticResource TypeCaption}" FontStyle="Italic"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedPacket}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TreeView ItemsSource="{Binding SelectedPacket.OsiLayers}"
+                                      Background="Transparent" BorderThickness="0"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                                <TreeView.ItemContainerStyle>
+                                    <Style TargetType="TreeViewItem">
+                                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                        <Setter Property="Foreground" Value="{StaticResource Text1Brush}" />
+                                        <Setter Property="Padding" Value="2,1" />
+                                    </Style>
+                                </TreeView.ItemContainerStyle>
+                                <TreeView.ItemTemplate>
+                                    <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                                        <StackPanel Orientation="Horizontal" Margin="0,1">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12" Foreground="{StaticResource ColorAccentBrush}" Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding Detail}" FontFamily="{StaticResource FontMono}" FontSize="12" Foreground="{StaticResource Text1Brush}" />
+                                        </StackPanel>
+                                    </HierarchicalDataTemplate>
+                                </TreeView.ItemTemplate>
+                            </TreeView>
+                        </Grid>
+                    </Border>
+
+                    <!-- Phải: Hex + ASCII 16 bytes/dòng kiểu Wireshark (copy được) -->
+                    <Border Grid.Column="2" Background="{StaticResource Bg0Brush}" BorderBrush="{StaticResource Border1Brush}" BorderThickness="1" CornerRadius="{StaticResource RadiusM}" Padding="10,8">
+                        <TextBox Text="{Binding SelectedPacket.FormattedHexDump, Mode=OneWay, TargetNullValue='(Chọn một gói tin ở bảng trên để xem Hex Dump &amp; ASCII)'}"
+                                 IsReadOnly="True" Background="Transparent" BorderThickness="0"
+                                 FontFamily="{StaticResource FontMono}" FontSize="{StaticResource TypeCaption}" Foreground="{StaticResource ColorWarnBrush}"
+                                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
