@@ -1,0 +1,1576 @@
+% =============================================================================
+% Design and Implementation of SCADA Supervisory Software for a Multi-Protocol
+% Industrial Communication Testbed  (English excerpt of the graduation thesis)
+%
+% Section numbering follows the thesis chapters:
+%   Section 1 = Introduction and Scope
+%   Section 2 = Chapter 2 (architecture)      Section 3 = Chapter 3 (acquisition)
+%   Section 4 = Chapter 4 (implementation)    Section 5 = Chapter 5 (evaluation)
+% Build:  pdflatex main.tex  (run twice for cross-references)
+% All diagrams are drawn in TikZ/pgfplots; UI screenshots are in figures/.
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{booktabs,tabularx,array,multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*,itemsep=2pt}
+\usepackage{graphicx}
+\usepackage{caption,subcaption}
+\captionsetup{font=small,labelfont=bf}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{2em}
+
+% ---- TikZ styles shared by all diagrams
+\tikzset{
+  box/.style={draw=black!70,rounded corners=2pt,align=center,fill=blue!6,
+              minimum height=8mm,inner sep=3pt,font=\small},
+  boxg/.style={box,fill=green!8},
+  boxo/.style={box,fill=orange!12},
+  boxy/.style={box,fill=yellow!15},
+  arr/.style={-{Latex[length=2mm]},thick,black!75},
+  lbl/.style={font=\scriptsize,midway,fill=white,inner sep=1pt},
+}
+
+\title{Design and Implementation of SCADA Supervisory Software\\
+       for a Multi-Protocol Industrial Communication Testbed\\[2pt]
+       \large Software architecture, data acquisition, implementation and evaluation}
+\author{Nguyen Dinh Hieu\\[2pt]
+        \small VNU University of Engineering and Technology,
+        Vietnam National University, Hanoi\\
+        \small Control Engineering and Automation\\[2pt]
+        \small Repository: \url{https://github.com/NDHie/MangTruyenThong_Scada}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+This document describes a SCADA supervisory application built for a laboratory
+product-sorting testbed that runs simultaneously on three communication media:
+industrial Ethernet (SLMP~3E binary, Modbus~TCP, MELSOFT, and the vendor TCP
+protocol of a barcode reader), RS-485 (Modbus~RTU) and RS-422 (MELSOFT/GOT).
+The application is written in C\# on .NET~8 WPF with an MVVM structure. It
+controls and monitors the testbed over SLMP, passively captures and decodes five
+protocol streams, tags every record with a single PC-side microsecond time base,
+tracks each barcode-scan cycle, matches JPEG images to barcode reads, measures
+the processing time of each stage, and records sessions that can be replayed
+offline with all control buttons locked. Experiments on the physical testbed
+(4--8 December 2026) decoded 659/659 Modbus~RTU frames and 40/40 barcode-reader
+frames and images correctly, separated five checksum errors from six truncated
+frames among 356 MELSOFT/GOT frames, recorded sessions without dropping any
+record, reopened them in 2--11~ms, and passed all 169 automated unit tests.
+\medskip
+
+\noindent\textbf{Keywords:} SCADA, industrial communication, Modbus, SLMP,
+passive protocol analysis.
+\end{abstract}
+
+\tableofcontents
+\bigskip
+
+%==============================================================================
+\section{Introduction and Scope}
+%==============================================================================
+The testbed is a conveyor-based product-sorting model used for teaching
+industrial communication. A Mitsubishi FX5U PLC runs the real-time control loop
+of the conveyor, sensors and pusher cylinders. A Delta VFD007EL21A inverter
+drives the belt over RS-485 (Modbus~RTU, slave ID~2). A GS2107 HMI talks to the
+PLC over RS-422. A Datalogic Matrix~220 reader returns barcode strings and JPEG
+images over two TCP connections. A TP-Link ES205G five-port switch mirrors the
+Ethernet traffic to the SCADA PC, two ESP32 ``Sniffer'' boards listen passively
+to the RS-485 and RS-422 lines, and an ESP32 ``Gateway'' (W5500) bridges
+Modbus~TCP to RS-485.
+
+Generic tools do not show a complete scan cycle on such a network: a packet
+capture shows raw bytes, while the HMI shows only the instantaneous state. The
+goal of this work is therefore a single application that (i) controls and
+monitors the testbed through SLMP, (ii) captures and decodes the three media in
+parallel, (iii) puts all events on one time axis so that each scan cycle, its
+image and its per-stage timing can be traced, and (iv) stores sessions so that
+students can analyse them later without access to the physical testbed.
+
+This document covers the software side only: architecture
+(\cref{sec:arch}), data acquisition and protocol processing
+(\cref{sec:acq}), implementation and user interface (\cref{sec:impl}), and
+experimental evaluation (\cref{sec:eval}). The firmware core of the Gateway and
+the electrical design belong to the companion hardware report of the joint
+project and are described here only where the software interacts with them.
+
+%==============================================================================
+\section{Software Architecture}\label{sec:arch}
+%==============================================================================
+\subsection{Overall architecture}
+The application supervises the testbed and decodes traffic for later
+diagnosis. The PLC keeps running its own real-time loop; the SCADA only reads
+status and writes classification results on request. Data processing is
+separated from the user interface following the MVVM pattern on .NET~8 WPF, so
+the decoding and cycle-tracking functions can be maintained and unit-tested
+without starting the graphical interface. The responsibilities on the testbed
+are divided as follows:
+\begin{itemize}
+  \item The \textbf{FX5U PLC} keeps full real-time control of the conveyor,
+        sensors and pusher cylinders; the SCADA only reads status memory and
+        writes classification results.
+  \item The \textbf{Matrix~220} captures and decodes barcodes in hardware and
+        returns the string and a JPEG image over two separate TCP connections.
+  \item The \textbf{two ESP32 Sniffers and the mirrored switch port} only
+        listen; they never transmit or add delay to the main lines.
+  \item The \textbf{ESP32 Gateway} bridges Modbus~TCP to RS-485~RTU
+        independently of the sorting cycle, and the SCADA does not interfere
+        with the direct HMI--PLC exchange.
+\end{itemize}
+
+Along the data path from field device to screen, the software is organised into
+four consecutive processing blocks (\cref{fig:arch}, \cref{tab:blocks}). Keeping
+the user interface independent of individual protocol formats means that adding
+a device or a new register-definition file has little effect on the other
+parts.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[box,minimum width=36mm] (plc) at (0, 2.6) {PLC FX5U\\ (SLMP 3E, :5007)};
+  \node[box,minimum width=36mm] (cam) at (0, 1.3) {Matrix 220\\ (2$\times$TCP)};
+  \node[box,minimum width=36mm] (gw)  at (0, 0)   {ESP32 Gateway\\ (UART0, :502)};
+  \node[box,minimum width=36mm] (s485)at (0,-1.3) {ESP32 Sniffer RS-485\\ (USB-UART)};
+  \node[box,minimum width=36mm] (s422)at (0,-2.6) {ESP32 Sniffer RS-422\\ (USB-UART)};
+  \node[boxg,minimum width=32mm,minimum height=14mm] (acq) at (6.2,0) {\textbf{1. Acquisition}\\ and normalisation};
+  \node[boxg,minimum width=32mm,minimum height=14mm] (ana) at (10.4,0) {\textbf{2. Analysis}\\ decode, convert,\\ track cycles};
+  \node[boxg,minimum width=32mm,minimum height=14mm] (sto) at (10.4,-3) {\textbf{3. Store and replay}\\ session folder};
+  \node[boxg,minimum width=32mm,minimum height=14mm] (ui)  at (6.2,-3) {\textbf{4. User interface}\\ WPF views};
+  \foreach \n in {plc,cam,gw,s485,s422} \draw[arr] (\n.east) -- (acq.west);
+  \draw[arr] (acq) -- (ana);
+  \draw[arr] (ana) -- (sto);
+  \draw[arr] (sto) -- (ui);
+\end{tikzpicture}
+\caption{Overall software architecture along the data path.}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Functional blocks of the SCADA software.}\label{tab:blocks}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Block} & \textbf{Main task} & \textbf{Main data / components}\\
+\midrule
+1.\ Acquisition \& normalisation & Connect to real devices or open a saved
+ session; receive raw bytes, pulse trains, Ethernet packets and images;
+ timestamp on arrival and convert to a common record. & SLMP channel (:5007),
+ Matrix~220 TCP (:51236, :1000), COM ports of the two Sniffers, Npcap capture,
+ file-reader source.\\
+2.\ Analysis & Decode multi-protocol messages, check frames, convert registers
+ to engineering units, track each scan cycle and time each stage. & SLMP / Modbus /
+ MELSOFT decoders, JSON register table, cycle tracker, latency statistics.\\
+3.\ Store \& replay & Write all raw session data to a dedicated folder; on
+ replay, read it back and rebuild the scan sequence without sending commands. &
+ Session manifest, line-based event log, JPEG folder, offline replay reader.\\
+4.\ User interface & Show testbed state, packet tables, pulse waveforms, cycle
+ progress and statistics; accept operator commands. & WPF views and ViewModels
+ bound one-way to the lower blocks.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Asynchronous acquisition and processing}
+The testbed produces serial frames from the two Sniffers, Ethernet packets,
+barcode strings and JPEG images. Handling each kind separately would produce
+complicated branching and make replay of saved sessions hard. The software
+therefore uses one common data-reading interface for both modes (live and
+replay), separated from the code that sends commands to the PLC or camera. Every
+message or image is packed into one record with six groups of information
+(\cref{tab:record}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Main information groups of a packet record.}\label{tab:record}
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\toprule
+\textbf{Group} & \textbf{Stored content}\\
+\midrule
+Source & Origin of the message: PLC, camera, RS-485 Sniffer, RS-422 Sniffer,
+ Ethernet capture, or replay file.\\
+Receive time & Time at which the SCADA PC received the data, with the
+ high-resolution counter value since session start.\\
+Native timestamp & Timestamp reported by the driver or capture library, if any
+ (e.g.\ Npcap on Ethernet).\\
+Raw data & Hex bytes, RMT pulse-width array, or path to the JPEG file.\\
+Cycle binding & Scan-cycle ID if the message belongs to a running cycle;
+ otherwise background, unmatched, or late.\\
+Validation status & Frame check result (CRC / sum check), whether the value was
+ converted to units, whether the data is stale or came from the Gateway cache.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The data rates of the sources differ greatly: the Sniffers and the Ethernet
+switch can produce hundreds of frames in a short time, while updating a WPF
+table is far slower. Reading is therefore fully decoupled from decoding,
+display and file writing by asynchronous queues, with four load-control
+mechanisms (\cref{fig:async}):
+\begin{itemize}
+  \item A \textbf{bounded queue} (default 4,096 items) feeds the session writer,
+        which writes to disk on a background thread and keeps counters of
+        received, written and dropped records.
+  \item A \textbf{separate queue} for the high-speed USB-UART pulse stream
+        (921,600~bps) keeps COM-port reading independent of byte decoding and
+        waveform drawing.
+  \item The \textbf{overflow packets} of the ESP32 firmware (channel code
+        \code{0xFE}) are monitored; when pulse density on RS-485/RS-422 fills the
+        microcontroller ring buffer, the software marks the possible data gap
+        instead of treating the line as healthy.
+  \item \textbf{Batched UI updates} and a limit on rows kept in RAM per table
+        (100 to 2,000 depending on the screen), combined with WPF row
+        virtualisation, keep the UI thread responsive.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[font=\small\bfseries] at (0.0,4.2) {Producers};
+  \node[font=\small\bfseries] at (6.0,4.2) {Queues and processing};
+  \node[font=\small\bfseries] at (12.0,4.2) {Consumers};
+  \node[box,minimum width=33mm] (p1) at (0, 3.1) {2 ESP32 Sniffers\\ (USB-UART 921,600)};
+  \node[box,minimum width=33mm] (p2) at (0, 1.85) {PLC FX5U (SLMP)};
+  \node[box,minimum width=33mm] (p3) at (0, 0.6) {Matrix 220\\ (TCP :51236, :1000)};
+  \node[box,minimum width=33mm] (p4) at (0,-0.65) {ES205G mirror\\ (Npcap + BPF)};
+  \node[box,minimum width=33mm] (p5) at (0,-1.9) {ESP32 Gateway\\ (UART0, TCP :502)};
+  \node[boxg,minimum width=25mm] (q1) at (4.2, 1.1) {Bounded\\ queues\\ (pulses, bytes)};
+  \node[boxg,minimum width=31mm] (q2) at (7.7, 1.1) {Normalise and decode\\ ($\mu$s timestamp,\\ channel ID, marks A--F/I)};
+  \node[boxy,minimum width=33mm] (c1) at (12.0, 2.8) {WPF UI\\ (100--2,000 rows)};
+  \node[boxy,minimum width=33mm] (c2) at (12.0, 1.1) {Alerts and statistics\\ (RULE-01..06, P50/P95)};
+  \node[boxy,minimum width=33mm] (c3) at (12.0,-0.7) {Session writer\\ (queue of 4,096)};
+  \foreach \n in {p1,p2,p3,p4,p5} \draw[arr] (\n.east) -- (q1.west);
+  \draw[arr] (q1) -- (q2);
+  \foreach \n in {c1,c2,c3} \draw[arr] (q2.east) -- (\n.west);
+\end{tikzpicture}
+\caption{Asynchronous acquisition and processing pipeline.}\label{fig:async}
+\end{figure}
+
+\subsection{Scan-cycle tracking and time synchronisation}
+The devices do not share a time base: each keeps its own unsynchronised clock.
+The software therefore ignores device timestamps and stamps every packet on
+arrival with a counter on the PC, so all data lies on one time axis. Two kinds
+of time are stored with each record: the UTC wall-clock time, used for history
+and for naming session files, and a high-resolution microsecond counter
+(\code{Stopwatch}), used for every subtraction that computes stage time because
+it is monotonic and does not jump when the PC clock or time zone changes.
+
+To avoid mixing data between consecutive scans, each cycle follows a fixed state
+sequence: it starts when the PLC sets the capture request, the software records
+a timestamp and sends the trigger command to the camera, waits for the barcode
+string and the JPEG frame, writes the classification result back to the PLC, and
+waits for the PLC to clear the request. The PLC does not attach an ID to each
+workpiece in its communication memory, and the camera sends its JPEG stream
+separately from the barcode string, so the cycle coordinator sorts every
+incoming message into three groups:
+\begin{itemize}
+  \item \textbf{Main-cycle events:} request detected, trigger sent, barcode
+        received, result written, cycle completed, and the matching JPEG frame
+        received within the waiting window.
+  \item \textbf{Background packets:} Modbus~RTU on RS-485, MELSOFT/GOT on RS-422
+        and Ethernet packets within a neighbourhood of the cycle
+        ($\pm$500~ms by default). They are shown for context and are not
+        assumed to belong to the workpiece being scanned.
+  \item \textbf{Exception events:} barcode timeout (3,000~ms), image timeout
+        (1,500~ms), more than one image in the same window, or a barcode that
+        arrives after the cycle was closed. These are kept apart instead of
+        being matched to the next cycle.
+\end{itemize}
+All trigger requests, whether from the PLC's automatic cycle (register
+\code{D751}), the operator's manual button or the test mode, pass through the
+same coordinator (\cref{fig:seq}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+   life/.style={dashed,black!40},
+   msg/.style={arr}]
+  \node[box,fill=purple!8,minimum width=27mm] (a) at (0,0)    {PLC FX5U};
+  \node[box,fill=teal!10,minimum width=27mm]  (b) at (4.3,0)  {SCADA software};
+  \node[box,fill=orange!12,minimum width=27mm](c) at (8.6,0)  {Matrix 220\\ (code, :51236)};
+  \node[box,fill=cyan!10,minimum width=27mm]  (d) at (12.9,0) {Matrix 220\\ (image, :1000)};
+  \foreach \n in {a,b,c,d} \draw[life] (\n.south) -- ++(0,-8.1);
+  \draw[msg] (0,-1.2) -- node[lbl,above=2pt] {A: D751 = 1 (scan request)} (4.3,-1.2);
+  \draw[msg] (4.3,-2.2) -- node[lbl,above=2pt] {B: trigger \code{'T'} (0x54)} (8.6,-2.2);
+  \draw[msg] (8.6,-3.2) -- node[lbl,above=2pt] {C: barcode string + CR LF} (4.3,-3.2);
+  \node[boxy,font=\scriptsize] at (4.3,-4.05) {C$\to$D: classify code, build result data};
+  \draw[msg] (4.3,-5.15) -- node[lbl,above=2pt] {D: write D800--D820, M4555/M4556} (0,-5.15);
+  \draw[msg] (0,-6.05) -- node[lbl,above=2pt] {E: EndCode = 0x0000} (4.3,-6.05);
+  \draw[msg,dashed] (12.9,-6.95) -- node[lbl,above=2pt] {I: JPEG frame (IMG\_END\_220, async parallel)} (4.3,-6.95);
+  \draw[msg] (0,-7.85) -- node[lbl,above=2pt] {F: D751 = 0 (flag cleared)} (4.3,-7.85);
+\end{tikzpicture}
+\caption{Sequence of one scan cycle between the PLC, the SCADA software and the
+Matrix~220 reader. Letters A--F and I are the timing marks used in
+\cref{sec:timing}.}\label{fig:seq}
+\end{figure}
+
+\subsection{Session storage and replay}\label{sec:session}
+Each recorded session creates a self-contained folder with three fixed parts:
+\begin{itemize}
+  \item \code{manifest.json}: session ID, start and end time, observation-window
+        settings, total records, total scan cycles, and a flag showing whether
+        the session was closed normally.
+  \item \code{events.jsonl}: one packet record per line in JSON Lines format,
+        keeping the raw hex string, the microsecond timestamp and the linked
+        image path if any.
+  \item \code{images/}: the \code{.jpg} files extracted from TCP port 1000 of the
+        Matrix~220.
+\end{itemize}
+When a saved session is opened in offline replay mode, the software disconnects
+the live hardware, disables every command-sending button, and replays the
+records at their original timing to rebuild the scan list, the alerts and the
+timing statistics. If a session is incomplete (abrupt stop, missing manifest,
+corrupted JSON line or missing image), the reader skips the bad line, reports
+the number of errors and still loads all valid records.
+
+%==============================================================================
+\section{Data Acquisition and Protocol Processing}\label{sec:acq}
+%==============================================================================
+\subsection{Connections and memory map}
+The software connects simultaneously to the PLC, the camera, the two Sniffers
+and the Ethernet capture port using the default parameters in
+\cref{tab:conn}. The 921,600~bps rate is only the USB-UART link speed that
+carries RMT pulse packets from the ESP32 to the PC; it is not the baud rate of
+the RS-485 or RS-422 buses. During the sorting cycle the SCADA is not a
+Modbus~TCP client of the Gateway on port 502; it only configures the Gateway
+over UART0 and observes its traffic passively through the switch.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Default connection configuration of the testbed components.}\label{tab:conn}
+\begin{tabularx}{\textwidth}{@{}l l Y Y@{}}
+\toprule
+\textbf{Component} & \textbf{Protocol / channel} & \textbf{Default parameters} & \textbf{SCADA role}\\
+\midrule
+Mitsubishi FX5U PLC & SLMP 3E binary / TCP & IP 192.168.3.250, port 5007; read
+  D750--D789 every 100~ms; read D2500 every 5,000~ms & TCP client; reads and writes
+  word blocks and single bits\\
+Matrix 220 camera & TCP/IP (2 channels) & IP 192.168.3.70; control/code port
+  51236; JPEG port 1000 & TCP client sends \code{'T'} (:51236); TCP server
+  receives images (:1000)\\
+ESP32 Sniffers (RS-485, RS-422) & USB-UART (RMT frames) & Two USB-UART ports at
+  921,600~bps; real buses: RS-485 9,600~bps (8E1), RS-422 19,200~bps (8O1) &
+  Passive capture; never drives the bus\\
+ESP32 Gateway (W5500) & UART0 and Modbus TCP & UART0 57,600~bps 8N1
+  (GWCP/GWCF); W5500 at 192.168.3.80:502 & Loads and reads configuration over
+  UART0; observes :502 packets over Ethernet\\
+TP-Link ES205G switch & Port mirroring (Npcap) & P1 PLC (.250), P2 HMI (.10),
+  P3 camera (.70), P4 PC (.99, mirror target), P5 Gateway (.80) & Passive capture
+  outside the control path\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The Ethernet memory shared by the PLC and the SCADA is grouped into contiguous
+blocks to reduce the number of SLMP reads and writes (\cref{tab:plcmem}).
+Registers D7xx are not the native registers of the Delta VFD-EL inverter; they
+form an intermediate area created by the PLC program. In the opposite
+direction, when the SCADA writes set-points to D821--D826 and raises a request
+bit (M4559--M4563, M4573), the PLC copies them to buffer D561--D566 and only then
+issues the Modbus~RTU write to the inverter's native register.
+\Cref{tab:vfdmap} shows representative address pairs. Storing both the native
+and the intermediate address lets the software cross-check one physical
+quantity when it is captured simultaneously from the RS-485 bus (through the
+Sniffer) and from D7xx (through SLMP).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Main memory groups exchanged between the FX5U PLC and the SCADA.}\label{tab:plcmem}
+\begin{tabularx}{\textwidth}{@{}l l l Y@{}}
+\toprule
+\textbf{Group} & \textbf{Range} & \textbf{Direction} & \textbf{Content}\\
+\midrule
+State and commands & D750--D752, D755 & PLC$\to$SCADA & Testbed state, scan request, dispatch option flags\\
+Acknowledge and error codes & D758--D759, D765--D771 & PLC$\to$SCADA & Command acknowledge bits, current model, error code per unit\\
+Inverter parameters & D777--D786 & PLC$\to$SCADA & Accel/decel time, error/status, set and running frequency, output current\\
+Flag hold time & D2500 & PLC$\to$SCADA & Time the PLC holds the acknowledge flag\\
+Code result and VFD set-points & D800--D826 & SCADA$\to$PLC & Code type, 20-word ASCII string, VFD set-point parameters\\
+Control and acknowledge bits & M4550--M4573 & SCADA$\to$PLC & Heartbeat, START, STOP, RESET, HOME, OK/NG, VFD and cylinder triggers\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Native inverter addresses versus intermediate PLC addresses.}\label{tab:vfdmap}
+\begin{tabularx}{\textwidth}{@{}Y l l l@{}}
+\toprule
+\textbf{Parameter} & \textbf{VFD-EL native (slave 2)} & \textbf{PLC RS-485 buffer} & \textbf{SLMP area for SCADA}\\
+\midrule
+Error code / status & 0x2100 / 0x2101 & D582 / D583 & D779 / D780\\
+Set frequency / output frequency & 0x2102 / 0x2103 & D584 / D585 & D781 / D782\\
+Output current & 0x2104 & D586 & D783\\
+Write frequency / run--stop command & 0x2001 / 0x2000 & D561 (D578) / D577 & D821 / M4564--M4566\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Raw values are converted to engineering units according to the device manuals
+\cite{delta-vi,delta-um}: the frequency registers (0x2001, 0x2102, 0x2103) have
+a resolution of 0.01~Hz, the current register (0x2104) 0.1~A, and the DC-bus
+voltage (0x2108) 0.1~V. The intermediate register D783 is declared in units of
+0.01~A because the PLC ladder program defines it that way when forwarding data,
+which differs from the 0.1~A of a direct read at 0x2104. The converted value of
+each register is a linear function of the raw value:
+\begin{equation}
+  y = x_{\mathrm{raw}} \times \mathrm{Scale} + \mathrm{Offset}.
+\end{equation}
+Modbus RTU/TCP transmits 16-bit registers in big-endian order \cite{modbus}, whereas
+SLMP~3E binary transmits multi-byte fields in little-endian order
+\cite{mc-protocol}. The barcode string in D801--D820 packs two ASCII characters
+per word (first character in the low byte, second in the high byte, remainder
+padded with 0x00). The whole mapping table lives in a JSON file that can be
+loaded or exported without recompiling; registers not declared in the file keep
+their raw hexadecimal and decimal value.
+
+\subsection{ESP32 Sniffer firmware and byte reconstruction}\label{sec:sniffer}
+To capture the two serial lines without changing their electrical behaviour or
+adding delay, both Sniffer boards use the RMT (Remote Control Transceiver)
+peripheral of the ESP32 with \code{clk\_div}~=~20 from the 80~MHz APB clock
+(1~tick~=~0.25~$\mu$s), a hardware glitch filter on the receive pin and an
+8,192-byte ring buffer. The two boards are configured as follows:
+\begin{itemize}
+  \item \textbf{RS-485 Sniffer:} the MAX485 receiver output goes to GPIO16 and the
+        enable pin GPIO4 is held low so the board always listens. Because
+        RS-485 is half-duplex, one RMT channel (\code{chId}~=~0x02) uses all
+        eight internal RMT memory blocks (512 \code{rmt\_item32\_t}
+        elements). The end-of-frame idle threshold is 4.0 character times
+        (or 1,750~$\mu$s above 19,200~bps).
+  \item \textbf{RS-422 Sniffer:} both directions of the full-duplex line are
+        received through two differential receivers into GPIO16 (channel~0,
+        \code{chId}~=~0x00) and GPIO32 (channel~4, \code{chId}~=~0x01). The RMT
+        peripheral has only eight memory blocks, so each channel gets four (256
+        elements). This hardware limit is why long MELSOFT/GOT frames of
+        186--195 bytes reach the buffer ceiling and are cut before the ETX
+        character.
+  \item \textbf{Passive-capture switch (GPIO18):} a debounced (30~ms) ON/OFF
+        switch. In the OFF position the firmware still drains the RMT buffer so
+        it does not stall, but stops sending pulse frames to the PC, while
+        continuing the status packets so the software does not report a lost
+        connection.
+\end{itemize}
+Pulse data are packed in the binary frame of \cref{tab:rmtframe} and sent to the
+PC over USB-UART at 921,600~bps.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Frame sent by an ESP32 Sniffer to the PC.}\label{tab:rmtframe}
+\begin{tabularx}{\textwidth}{@{}l l Y Y@{}}
+\toprule
+\textbf{Field} & \textbf{Size} & \textbf{Value / format} & \textbf{Function}\\
+\midrule
+Sync byte & 1 B & 0xA5 & Marks the start of a frame from ESP32 to PC\\
+Channel ID (ChId) & 1 B & 0x02 (RS-485); 0x00/0x01 (RS-422); 0xFF (status); 0xFE
+ (overflow) & Separates pulse data of each line from the heartbeat and the buffer-overflow warning\\
+Length (Len) & 2 B & UInt16, little-endian & Number of payload bytes that follow\\
+Payload & Len B & Array of \code{rmt\_item32\_t} (4 B each), 5 B status, or 1 B
+ overflow channel code & High/low pulse widths (1 tick = 0.25~$\mu$s) or device parameters\\
+CRC & 2 B & CRC-16/CCITT (0x1021, init 0xFFFF, little-endian) & Integrity of the 4 header bytes and the payload before decoding\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+After the CRC-16/CCITT of an RMT packet is validated, the SCADA restores the
+original bytes in three steps (\cref{fig:sniffer}): (i) filter software glitches
+shorter than 4~$\mu$s and use line silence longer than 4,000~$\mu$s to split
+frames; (ii) when the baud rate is not fixed, estimate it from the narrowest
+stable 1-bit pulse width and snap to the nearest standard rate (9,600~bps on
+RS-485, 19,200~bps on RS-422); (iii) find the falling edge of each start bit,
+sample the eight data bits at bit centres, check the parity (8E1 or 8O1) and the
+stop bit, and pass the byte array to the protocol decoder.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[font=\small\bfseries,anchor=west] at (-1.6,1.3) {ESP32 firmware};
+  \node[box,minimum width=33mm] (a1) at (0,0)  {Receive line pulses\\ (RMT)};
+  \node[box,minimum width=33mm] (a2) at (4.1,0) {Measure pulse widths\\ (tick = 0.25 $\mu$s)};
+  \node[box,minimum width=33mm] (a3) at (8.2,0) {Packetise\\ (0xA5, ChId, Len, CRC)};
+  \node[box,minimum width=33mm] (a4) at (12.3,0){Send to PC\\ (USB-UART)};
+  \node[font=\small\bfseries,anchor=west] at (-1.6,-1.7) {PC software};
+  \node[boxg,minimum width=33mm] (b1) at (0,-3.0)  {Receive and validate\\ frame (CRC-16)};
+  \node[boxg,minimum width=33mm] (b2) at (4.1,-3.0) {Filter glitches,\\ detect baud rate};
+  \node[boxg,minimum width=33mm] (b3) at (8.2,-3.0) {Reconstruct\\ serial bytes};
+  \node[boxg,minimum width=33mm] (b4) at (12.3,-3.0){Decode protocol\\ and display};
+  \draw[arr] (a1)--(a2); \draw[arr] (a2)--(a3); \draw[arr] (a3)--(a4);
+  \draw[arr] (a4.south) -- ++(0,-0.75) -| (b1.north);
+  \draw[arr] (b1)--(b2); \draw[arr] (b2)--(b3); \draw[arr] (b3)--(b4);
+\end{tikzpicture}
+\caption{Sniffer firmware flow (RMT) and byte reconstruction on the PC.}\label{fig:sniffer}
+\end{figure}
+
+\subsection{Interaction with the ESP32 Gateway}\label{sec:gateway}
+In the joint project the core firmware of the Gateway (W5500 Ethernet chip
+running a Modbus~TCP server on port 502 and UART2 as Modbus~RTU master to the
+inverter) belongs to the hardware part. On the software side the SCADA
+implements two mechanisms to configure and verify the Gateway directly
+(\cref{fig:gateway}):
+\begin{itemize}
+  \item \textbf{Dynamic configuration over UART0} (57,600~bps, 8N1) with the
+        binary framing protocol GWCP/GWCF. The software serialises the network
+        parameters, the RS-485 speed and the register list into a binary image
+        (at most 4,096 bytes plus a CRC-32), splits it into packets of at most
+        192 bytes and loads it into the NVS flash in four steps (start load,
+        transfer blocks, validate, confirm save). The current configuration can
+        be read back for comparison without reflashing the firmware.
+  \item \textbf{Verification of the RAM cache and of write-through over
+        Modbus~TCP~:502.} The Gateway polls the inverter registers into an
+        internal RAM cache so it can answer FC03/FC04 reads quickly, while
+        FC06/FC16 writes are forwarded straight to the RS-485 bus. The SCADA
+        therefore provides a round-trip-time (RTT) probe and a data-age query
+        for the cache, handles exception code 0x04 when the data expired or the
+        RTU line failed, and labels the cache source (RULE-03) so that values
+        read through the Gateway are distinguished from values measured
+        directly on the RS-485 bus.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \begin{scope}[on background layer]
+    \node[draw=black!50,rounded corners,fill=black!3,minimum width=45mm,minimum height=56mm,
+          label={[font=\small\bfseries]above:SCADA software (.99)}] at (0,0.4) {};
+    \node[draw=black!50,rounded corners,fill=black!3,minimum width=46mm,minimum height=56mm,
+          label={[font=\small\bfseries]above:ESP32 Gateway (.80)}] at (10.0,0.4) {};
+  \end{scope}
+  \node[box,minimum width=36mm] (s1) at (0, 2.0) {Gateway configuration\\ panel};
+  \node[box,minimum width=36mm] (s2) at (0, 0.4) {Cache probe:\\ RTT, data age};
+  \node[box,minimum width=36mm] (s3) at (0,-1.2) {Direct write test\\ (FC06/FC16)};
+  \node[boxg,minimum width=36mm] (plc) at (0,-3.6) {PLC FX5U (.250)\\ Modbus TCP client};
+  \node[boxo,minimum width=36mm] (g1) at (10.0, 2.0) {NVS flash\\ configuration};
+  \node[boxo,minimum width=36mm] (g2) at (10.0, 0.4) {RAM cache of VFD\\ registers};
+  \node[boxo,minimum width=36mm] (g3) at (10.0,-1.2) {UART2 Modbus RTU\\ master};
+  \node[boxg,minimum width=34mm] (v)  at (10.0,-3.6) {Delta VFD-EL\\ (slave 2, RS-485)};
+  \draw[arr] (s1) -- node[lbl,above=2pt] {UART0 (COM8), GWCP/GWCF} (g1);
+  \draw[arr] (s2) -- node[lbl,above=2pt] {Modbus TCP :502, FC03/04} (g2);
+  \draw[arr] (s3) -- node[lbl,above=2pt] {Modbus TCP :502, FC06/16} (g3);
+  \draw[arr] (g3.north) -- node[font=\scriptsize,right=2pt] {periodic poll} (g2.south);
+  \draw[arr] (g3.south) -- node[pos=0.72,font=\scriptsize,right=2pt] {RS-485 RTU (K5 = ON)} (v.north);
+  \draw[arr,dashed] (plc.east) -- (6.2,-3.6) node[midway,below=3pt,font=\scriptsize,align=center] {Modbus TCP :502\\(control path)} |- (8.2,-1.65);
+\end{tikzpicture}
+\caption{Interaction between the SCADA software, the PLC and the ESP32 Gateway
+(configuration over UART0, RAM-cache reads and write-through over Modbus~TCP~:502).}\label{fig:gateway}
+\end{figure}
+
+\subsection{Scan-cycle tracking and image matching}\label{sec:fsm}
+In an automatic cycle triggered by the PLC, each scan passes through six main
+states from idle to completion, plus a timeout branch (\cref{fig:fsm},
+\cref{tab:fsm}). When the software is idle and the SLMP poll sees a rising edge
+of D751 = 1, a new cycle is created, given an ID and mark~A is recorded. The
+software then sends the trigger \code{'T'} (0x54) to port 51236 of the camera,
+enters \code{WaitingBarcode}, records mark~B and opens the waiting window for
+the JPEG on port 1000. When a valid barcode arrives within 3,000~ms
+(\code{BarcodeReceived}, mark~C) the code and its type are stored and the
+result is written to D800--D820 and the acknowledge bit M4555/M4556
+(\code{WritingPlc}, mark~D). After the PLC returns SLMP EndCode = 0x0000
+(mark~E) the cycle moves to \code{WaitingPlcClear}, holds the result flag for at
+least the time set in D2500 and records mark~F, returning to idle as soon as the
+PLC lowers D751 to 0.
+
+In the manual case (operator presses scan, or several test scans in a row) the
+trigger and result writing are the same but do not depend on D751, so there are
+no marks~A and~F; after the flag has been held for the D2500 time the cycle
+closes by itself. Periodic reads on RS-485, RS-422 and Ethernet continue in
+parallel but are filed as background packets around the cycle and are not merged
+into the main chain of marks.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[box,minimum width=40mm] (s0) at (0, 0)   {Idle};
+  \node[box,minimum width=40mm] (s1) at (0,-1.75){Created (mark A)};
+  \node[box,minimum width=40mm] (s2) at (0,-3.5) {WaitingBarcode (mark B)};
+  \node[box,minimum width=40mm] (s3) at (0,-5.25){BarcodeReceived (mark C)};
+  \node[box,minimum width=40mm] (s4) at (0,-7.0) {WritingPlc (mark D)};
+  \node[box,minimum width=40mm] (s5) at (0,-8.75){WaitingPlcClear (mark E)};
+  \node[boxo,minimum width=30mm] (to) at (7.4,-3.5){TimedOut};
+  \draw[arr] (s0)--node[lbl,right=2pt,fill=none]{D751 rising edge, manual or test trigger} (s1);
+  \draw[arr] (s1)--node[lbl,right=2pt,fill=none]{send \code{'T'} to :51236} (s2);
+  \draw[arr] (s2)--node[lbl,right=2pt,fill=none]{valid code within 3,000 ms} (s3);
+  \draw[arr] (s3)--node[lbl,right=2pt,fill=none]{write D800--D820, M4555/M4556} (s4);
+  \draw[arr] (s4)--node[lbl,right=2pt,fill=none]{SLMP EndCode = 0x0000} (s5);
+  \draw[arr] (s2)--node[lbl,above=2pt]{$>$3,000 ms, no code} (to);
+  \draw[arr] (to.north) |- (s0.east) node[pos=0.75,above=2pt,font=\scriptsize] {operator re-sync};
+  \draw[arr] (s5.west) -- ++(-1.8,0) |- (s0.west);
+  \node[font=\scriptsize,rotate=90,anchor=south] at (-4.05,-4.375) {D751 = 0 (mark F) or hold time D2500 elapsed};
+\end{tikzpicture}
+\caption{State diagram of scan-cycle tracking in the SCADA software.}\label{fig:fsm}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{State transitions of scan-cycle tracking.}\label{tab:fsm}
+\begin{tabularx}{\textwidth}{@{}l Y l Y@{}}
+\toprule
+\textbf{State} & \textbf{Trigger event} & \textbf{Next} & \textbf{Action and mark}\\
+\midrule
+Idle & D751 = 1 rising edge (auto), manual press, or test scan while idle and not
+ waiting for re-sync & Created & New cycle ID; mark A if started from D751\\
+Created & \code{'T'} (0x54) sent to TCP 51236 & WaitingBarcode & Mark B; start the image waiting window\\
+WaitingBarcode & Valid code on 51236 within $\le$3,000~ms & BarcodeReceived & Mark C; store code and type\\
+WaitingBarcode / Created & More than 3,000~ms since mark B (or creation) with no code & TimedOut &
+ Close image window (mark as missing image), write NG (D800 = 1, M4556 = 1), start a 500~ms late-code guard, lock until the operator re-syncs\\
+BarcodeReceived & Start writing result to D800--D820 and set M4555/M4556 (skip D801--D820 if D752.0 = 1) & WritingPlc & Mark D\\
+WritingPlc & SLMP EndCode = 0x0000 received & WaitingPlcClear & Mark E; start minimum hold time from D2500 (default 500~ms)\\
+WaitingPlcClear & D751 = 0 seen in an SLMP poll (auto), or hold time elapsed (manual) & Idle & Mark F (auto only); clear result flag and close the cycle\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Abnormal cases are handled separately so that an error in one cycle does not
+spread to the next. If no code arrives within 3,000~ms the cycle closes in
+\code{TimedOut}, the software writes NG to the PLC and opens a 500~ms guard; any
+code arriving in that interval is filed separately instead of being attached to
+the next cycle. After a code timeout the software also refuses new cycles until
+the operator has checked the testbed and confirmed re-synchronisation.
+
+The JPEG from port 1000 carries no product ID shared with the barcode string on
+port 51236, so the software uses an image-matching window that opens when the
+trigger is sent (mark~B, accepting an image that arrives before the string) and
+closes at most 1,500~ms after mark~C (or, if no code arrives, at the 3,000~ms
+code limit counted from mark~B). Four cases are handled:
+\begin{itemize}
+  \item An image arriving before or after the string but inside the window of
+        the open cycle is attached to that cycle and its file path stored.
+  \item If 1,500~ms pass after mark~C without an image, the window closes, the
+        cycle is marked ``missing image'', and a later image is not attached
+        retroactively.
+  \item Two or more images in the same window mark the cycle ``ambiguous'' so
+        the operator can check belt speed or the trigger signal.
+  \item An image arriving while no cycle has an open window is filed as an
+        unassigned image rather than attached to the next cycle.
+\end{itemize}
+
+\subsection{Frame decoding and integrity checks}\label{sec:decode}
+The data on the testbed fall into two groups: Ethernet TCP/IP messages (SLMP~3E
+:5007, MELSOFT connection :5562, Modbus~TCP :502, and the two camera TCP
+channels) and serial pulse streams from the Sniffers (Modbus~RTU on RS-485,
+MELSOFT/GOT and MC~4C on RS-422). The parsing and checking rules per protocol
+are summarised in \cref{tab:integrity}.
+
+\paragraph{SLMP 3E binary.} The frame exchanged with the FX5U on TCP port 5007
+starts with \code{50 00} in the request and \code{D0 00} in the response, with
+multi-byte fields in little-endian order \cite{mc-protocol}. On receiving a
+response the software first reads a fixed 9-byte header to check \code{D0 00}
+and obtain the body length (DataLen), then reads exactly that many bytes before
+decoding, so frames fragmented by TCP are reassembled correctly. The read
+command is 0x0401 and the write command 0x1401, with subcommand 0x0000 for words
+and 0x0001 for bits. A response shorter than 11 bytes is discarded, and an
+EndCode other than 0x0000 is recorded as a PLC error without extracting data.
+The request layout is: Subheader (2~B), Network (1), PC (1), Module~I/O (2),
+Station (1), DataLen (2), Timer (2), Command (2), Subcommand (2), HeadDevice
+(3), DeviceCode (1), Count (2), data. The response layout is: Subheader (2),
+Network (1), PC (1), Module~I/O (2), Station (1), DataLen (2), EndCode (2), data.
+
+\paragraph{Modbus RTU and Modbus TCP.} Modbus~RTU runs on the RS-485 bus and
+Modbus~TCP passes through the Gateway on port 502. For RS-485 the RMT pulse train
+is converted to bytes by detecting the baud rate over three consecutive frames
+and majority-sampling the middle of each bit. A valid frame is at least 4 bytes
+long, has a station address of at most 247, a data length consistent with
+ByteCount, and passes CRC-16/Modbus (polynomial 0xA001, init 0xFFFF, low byte
+first) \cite{modbus}. A function code with 0x80 added is an exception response
+and carries no measurement. Because a Modbus read response does not repeat the
+register address, the software pairs it with the nearest earlier request of the
+same station (RTU) or with the triple (TransId, UnitId, function code) for
+Modbus~TCP; if no matching request is found the raw value is kept.
+
+\paragraph{MELSOFT/GOT on RS-422 and Ethernet.} On RS-422 the GS2107 HMI and
+the FX5U exchange full-duplex MELSOFT/GOT messages, so the Sniffer receives each
+direction on its own RMT channel. A frame starts with DLE STX (\code{10 02}) and
+ends with DLE ETX (\code{10 03}); every 0x10 byte inside the body is doubled to
+\code{10 10} and must be collapsed before the sum check, which is the sum of
+the body bytes after collapsing, modulo 256, written as two ASCII hex characters
+right after ETX. Frames of 186--195 bytes that hit the 256-element RMT ceiling
+are cut before ETX and counted as ``missing ETX'', separate from sum-check
+errors in the shorter 77--78 byte frames. On Ethernet port 5562 (captured via
+mirroring) MELSOFT frames are recognised by the first two bytes \code{57 00} /
+\code{D7 00} and the read (0x04) and write (0x14) command codes observed
+experimentally.
+
+\paragraph{Matrix 220 TCP protocol.} The reader uses two separate TCP
+connections: port 51236 for the trigger and the code string, and port 1000 for
+the JPEG stream \cite{matrix220}. The software sends the single byte \code{'T'}
+(0x54) to port 51236; the reply ends with CR LF and contains the barcode string,
+the code type and four corner coordinate pairs of the code region (or a 10-byte
+\code{READ\_NG} frame when nothing could be read). The camera pushes the JPEG to
+port 1000 and ends it with the string \code{IMG\_END\_220}; once the frame is
+complete it is matched to the waiting cycle as described above.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Length, structure and integrity checks per protocol.}\label{tab:integrity}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Protocol} & \textbf{Length and structure check} & \textbf{Integrity check}\\
+\midrule
+SLMP 3E (:5007) & At least 11 bytes; subheader \code{D0 00}; DataLen matches & TCP; EndCode = 0x0000 at bytes [9..10]\\
+Modbus RTU (RS-485) & At least 4 bytes; slave ID $\le$ 247; ByteCount matches & CRC-16/Modbus comparison\\
+MELSOFT/GOT and MC 4C & Find STX (\code{10 02}) and DLE ETX (\code{10 03}) after collapsing \code{10 10} & 2-character ASCII sum check on the collapsed body\\
+Modbus TCP (:502) and MELSOFT (:5562) & MBAP ProtoID = 0 (:502); header \code{57 00} / \code{D7 00} (:5562) & Request--response pairing (:502); experimental 0x04/0x14 patterns (:5562)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Worked examples on real captures.} Three examples taken from the
+measurement logs of 5, 6 and 8 December 2026 show the decoder on real data. The
+first is a Modbus~RTU pair that reads the inverter status, captured at 12:47:30
+on 6 December 2026 on RS-485 (response time 27~ms): the 8-byte request
+\code{02 03 21 00 00 05 8F C6} and the 15-byte response
+\code{02 03 0A 00 00 05 00 04 B0 00 00 00 00 A1 14}, decoded in
+\cref{tab:modbusex}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Decoding of a real Modbus RTU frame pair on RS-485.}\label{tab:modbusex}
+\begin{tabularx}{\textwidth}{@{}l l l Y@{}}
+\toprule
+\textbf{Frame} & \textbf{Bytes} & \textbf{Hex} & \textbf{Decoding and check}\\
+\midrule
+Request (8 B) & 0..1 & \code{02 03} & Slave ID = 2 (Delta VFD-EL), FC03 (read holding registers)\\
+Request (8 B) & 2..5 & \code{21 00 00 05} & Start address 0x2100, read 5 registers (0x2100--0x2104)\\
+Request (8 B) & 6..7 & \code{8F C6} & CRC-16/Modbus recomputed over first 6 bytes = 8F C6 (valid)\\
+Response (15 B) & 0..2 & \code{02 03 0A} & Slave 2, FC03, ByteCount = 0x0A (10 bytes = 5 registers)\\
+Response (15 B) & 3..6 & \code{00 00 05 00} & 0x2100 = 0 (no error); 0x2101 = 0x0500 (stopped, communication control)\\
+Response (15 B) & 7..12 & \code{04 B0 00 00 00 00} & 0x2102 = 1200 ($\times$0.01 = 12.00~Hz set frequency); 0x2103 = 0.00~Hz; 0x2104 = 0.0~A\\
+Response (15 B) & 13..14 & \code{A1 14} & CRC-16/Modbus recomputed over first 13 bytes = A1 14 (valid)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The second is a 77-byte MELSOFT/GOT request sent by the HMI to the PLC at
+21:36:41 on 5 December 2026 on RS-422 to read the state of bit M2610. After
+removing the two opening bytes (\code{10 02}) and the four closing bytes
+(\code{10 03 45 44}) and collapsing the \code{10 10} pair in the command field,
+the body is exactly 70 bytes, matching 18 + BodyLen (18 + 52 = 70). The sum of
+the 70 body bytes modulo 256 is 0xED, equal to the ASCII characters ``ED''
+(\code{45 44}) at the end of the frame. In the opposite direction 38~ms later the
+PLC returned a 59-byte response (token \code{9C 02 18 14}, data \code{01 00}, sum
+check ``20'') confirming that M2610 is ON. The command field decodes to the
+read code \code{04 10}, the memory type to 0x0001 (bit M) and the address
+(little-endian) \code{32 0A 00 00} to 0x0A32 = 2610.
+
+The third is a successful read on the Matrix~220 Ethernet channel at 21:09:04 on
+8 December 2026. After the SCADA sent the one-byte trigger 0x54 (\code{'T'}) to
+port 51236, the camera answered 35.4~ms later with a 60-byte frame that begins
+with 02 (STX) and ends with 0D 0A (CR LF). Converted to ASCII the body reads
+\code{802878694676 ]C0 [(1136,959)(558,959)(557,931)(1136,915)]}, from which the
+software extracts the string 802878694676, the symbology identifier \code{]C0}
+(Code~128) and four polygon vertices used to draw a bounding box on the
+197,272-byte JPEG (starting with \code{FF D8 FF E0}) received on port 1000
+immediately afterwards.
+
+\subsection{Unit conversion and anomaly detection}
+Each quantity to display is declared as a register entry (tag) in the JSON file
+loaded at start-up, with tag ID, PLC address, native device address, data type,
+scale, offset, unit and valid range. The engineering value is the raw value times
+the scale plus the offset, checked against the valid range before it reaches the
+screen. For example, for register 0x2103 of the VFD-EL the two bytes \code{06 CC}
+read as 1740 and, times 0.01, give 17.40~Hz; undeclared registers are shown as
+raw hexadecimal and decimal values.
+
+In anomaly detection, any frame with a bad CRC-16, a bad sum check or a missing
+ETX does not update the displayed value; the last valid sample is kept and the
+error is logged. If no new data arrives for more than 3,000~ms the software
+marks the data as stale. A Modbus~TCP response from the Gateway may come from the
+firmware's RAM cache instead of a fresh inverter read, so it is labelled
+differently from data captured directly on RS-485. To let the operator judge a
+selected message at a glance, every record carries four independent statuses:
+\begin{itemize}
+  \item \textbf{Frame status:} valid, bad CRC-16, bad sum check, or missing ETX
+        due to truncation.
+  \item \textbf{Conversion status:} register declared in the JSON table (shown
+        with units) or undeclared (raw value only).
+  \item \textbf{Data freshness:} just updated, stale (no update for more than
+        3,000~ms), or read from the Gateway cache.
+  \item \textbf{Event class:} main cycle, background traffic inside the
+        $\pm$500~ms window, or late/rejected message.
+\end{itemize}
+From these statuses the checker raises six operational alert groups: frame
+errors (RULE-01), undeclared registers (RULE-02), lost or Gateway-cached data
+(RULE-03), camera timeout (RULE-04), late code (RULE-05), and missing image or
+PLC holding the flag (RULE-06).
+
+\subsection{Measuring stage processing time}\label{sec:timing}
+To find which stage takes most of a scan cycle, the software does not use the
+Windows system clock (which can jump on time synchronisation) but the
+microsecond counter since session start. Each time a cycle enters a new step of
+\cref{fig:fsm}, the counter value is stored at the seven marks A to F and I
+defined in \cref{tab:marks}. The processing time of each stage is the difference
+between its end and start marks, converted to milliseconds and rounded to two
+decimals (\cref{tab:segments}). The image branch B$\to$I is reported separately
+because the camera pushes the image over port 1000 in parallel with the code
+channel and the PLC does not wait for it before deciding the classification.
+
+For manual scans (no D751, hence no marks A and F) and for cycles with a timeout
+or missing image, the segments that lack a start or end mark are left empty and
+are not included in the Min, mean, median (P50), 95th percentile (P95) and Max
+statistics, so they do not distort the figures. Because all marks are taken on
+the PC, every measurement already includes the Ethernet transmission delay and
+the 100~ms SLMP poll period.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Timing marks of a scan cycle.}\label{tab:marks}
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\toprule
+\textbf{Mark} & \textbf{Moment recorded at the SCADA}\\
+\midrule
+A & Rising edge of the scan request D751 = 1 seen from the PLC (automatic branch only)\\
+B & Start of sending the ASCII trigger \code{'T'} to port 51236 of the camera\\
+C & A complete valid barcode result received from port 51236\\
+D & Start of writing the classification result (D800--D820, M4555/M4556) to the PLC\\
+E & SLMP EndCode = 0x0000 received, confirming the result flag was written\\
+F & PLC seen lowering D751 = 0 in an SLMP poll (automatic branch only)\\
+I & JPEG frame fully received and extracted on port 1000 inside the waiting window\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Measured stages of a scan cycle.}\label{tab:segments}
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+\toprule
+\textbf{Stage} & \textbf{Meaning}\\
+\midrule
+A$\to$B & Internal SCADA processing from seeing D751 = 1 to sending \code{'T'}\\
+B$\to$C & Capture and barcode decoding on the Matrix 220 over TCP :51236\\
+C$\to$D & Code classification and preparation of the PLC write packet at the SCADA\\
+D$\to$E & Completion of the SLMP~3E binary write over Ethernet :5007\\
+A$\to$F & Whole cycle as observed at the SCADA; includes the minimum D2500 hold time and the 100~ms poll error; not equal to the mechanical time to the cylinder\\
+B$\to$I & Transfer and extraction of the JPEG over :1000 (separate because the PLC does not wait for the image)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+%==============================================================================
+\section{Implementation and User Interface}\label{sec:impl}
+%==============================================================================
+\subsection{Environment and code organisation}
+The SCADA software is written in C\# 12 on .NET~8 with a WPF interface and runs
+on Windows 10/11. It uses ScottPlot.WPF for the oscilloscope-style plots,
+\code{System.IO.Ports} for serial ports, and SharpPcap/PacketDotNet on top of
+the Npcap driver for link-layer packet capture \cite{wireshark}. The
+experimental workstation is an AMD Ryzen~7 6800H (8 cores, 16 threads) with
+16~GB RAM, Windows~10 Pro 64-bit, a 100~Mbps Ethernet card connected to the
+central switch, and USB-UART ports for the two Sniffers and the Gateway
+configuration port. \Cref{fig:hw} shows how the stations are wired: the ES205G
+switch mirrors ports P1, P2, P3 and P5 to P4 (the SCADA PC), while the two
+Sniffers tap the RS-485 and RS-422 lines in parallel and push pulse data to the
+PC over USB-UART. The Gateway is physically separate from the Sniffers and lies
+outside the sorting cycle.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,
+  bus485/.style={orange!80!black,very thick},
+  bus422/.style={green!50!black,very thick},
+  buseth/.style={blue!70!black,very thick},
+  dot/.style={circle,fill=black,inner sep=1.3pt}]
+  % buses (vertical, spaced 3.2 cm apart)
+  \draw[buseth] (7.4,1.0) -- (7.4,-5.4);
+  \draw[bus422] (10.6,1.0) -- (10.6,-5.4);
+  \draw[bus485] (13.8,1.0) -- (13.8,-5.4);
+  \node[font=\scriptsize,align=center,blue!70!black] at (7.4,1.55) {Industrial Ethernet\\ (ES205G switch)};
+  \node[font=\scriptsize,align=center,green!50!black] at (10.6,1.55) {RS-422 MELSOFT/GOT\\ 19,200 bps, 8O1};
+  \node[font=\scriptsize,align=center,orange!80!black] at (13.8,1.55) {RS-485 Modbus RTU\\ 9,600 bps, 8E1 (K5)};
+  % devices
+  \node[box,minimum width=36mm,anchor=east] (d1) at (4.8, 0.2) {Mitsubishi FX5U PLC};
+  \node[box,minimum width=36mm,anchor=east] (d2) at (4.8,-0.9) {GS2107 HMI};
+  \node[box,minimum width=36mm,anchor=east] (d3) at (4.8,-2.0) {Delta VFD-EL (slave 2)};
+  \node[box,minimum width=36mm,anchor=east] (d4) at (4.8,-3.1) {Matrix 220 camera};
+  \node[box,minimum width=36mm,anchor=east] (d5) at (4.8,-4.2) {ESP32 Gateway};
+  % taps onto the three buses
+  \draw[buseth] (d1.east) -- (7.4,0.2); \node[dot] at (7.4,0.2) {};
+  \draw[bus422] ($(d1.east)+(0,-0.08)$) -- (10.6,0.12); \node[dot] at (10.6,0.12) {};
+  \draw[bus485] ($(d1.east)+(0,-0.16)$) -- (13.8,0.04); \node[dot] at (13.8,0.04) {};
+  \draw[buseth] (d2.east) -- (7.4,-0.9); \node[dot] at (7.4,-0.9) {};
+  \draw[bus422] ($(d2.east)+(0,-0.08)$) -- (10.6,-0.98); \node[dot] at (10.6,-0.98) {};
+  \draw[bus485] (d3.east) -- (13.8,-2.0); \node[dot] at (13.8,-2.0) {};
+  \draw[buseth] (d4.east) -- (7.4,-3.1); \node[dot] at (7.4,-3.1) {};
+  \draw[buseth] (d5.east) -- (7.4,-4.2); \node[dot] at (7.4,-4.2) {};
+  \draw[bus485] ($(d5.east)+(0,-0.08)$) -- (13.8,-4.28); \node[dot] at (13.8,-4.28) {};
+  % passive capture nodes (3.2 cm apart, zero overlap)
+  \node[boxy,minimum width=27mm,font=\scriptsize] (m0) at (7.4,-6.25) {Mirror P1, P2, P3, P5\\ $\to$ P4};
+  \node[boxy,minimum width=27mm,font=\scriptsize] (m1) at (10.6,-6.25) {ESP32 Sniffer\\ RS-422 (COM6)};
+  \node[boxy,minimum width=27mm,font=\scriptsize] (m2) at (13.8,-6.25) {ESP32 Sniffer\\ RS-485 (COM7)};
+  \draw[dashed,black!60,thick] (7.4,-5.4) -- (m0.north);
+  \draw[dashed,black!60,thick] (10.6,-5.4) -- (m1.north);
+  \draw[dashed,black!60,thick] (13.8,-5.4) -- (m2.north);
+  % SCADA PC centered below the capture nodes
+  \node[boxg,minimum width=102mm,minimum height=10mm] (pc) at (10.2,-8.35)
+        {SCADA PC (192.168.3.99): Npcap capture \& USB-UART (COM6, COM7, COM8)};
+  \draw[arr] (m0.south) -- (7.4,-7.85);
+  \draw[arr] (m1.south) -- (10.6,-7.85);
+  \draw[arr] (m2.south) -- (13.8,-7.85);
+  \draw[arr,dashed] (d5.south) |- node[pos=0.28,left=2pt,font=\scriptsize,align=right] {UART0 config\\(COM8)} (pc.west);
+\end{tikzpicture}
+\caption{Hardware integration: devices on the three buses and the passive capture
+paths to the SCADA PC (relay K5 switches RS-485 mastership between the FX5U PLC
+and the ESP32 Gateway).}\label{fig:hw}
+\end{figure}
+
+The solution is split into three projects. The \emph{main SCADA application}
+holds the whole WPF interface, the multi-protocol acquisition threads,
+scan-cycle tracking, the decoders, frame checking, timing measurement, and
+session recording and replay. The \emph{offline test project} is a .NET~8 console
+application that references the protocol and algorithm classes directly without
+the WPF libraries. The \emph{reference folder} stores the technical documents of
+the FX5U, VFD-EL, Matrix~220 and GS2107 together with the memory-map table of the
+testbed. Inside the main project the code follows the MVVM structure in five
+folders: \code{Models} (shared data structures such as network frames, RMT
+frames, scan-cycle records, latency results and Gateway parameters),
+\code{Services} (SLMP~3E client, Matrix~220 TCP reader, RMT acquisition over
+USB-UART, the Modbus/MELSOFT decoders, the cycle coordinator and the session
+writer/reader), \code{ViewModels} (receive events from the background services,
+filter data for the display buffers and expose commands), and \code{Views} and
+\code{Converters} (XAML layouts, ScottPlot charts and state-to-colour converters
+for valid, frame error and disconnected).
+
+Before running on the testbed the user opens the routes with the parameters of
+\cref{tab:conn}: the TCP links to the FX5U and the Matrix~220, two COM ports for
+the Sniffers, the Npcap network card for the Ethernet capture, and UART0 when
+the Gateway configuration must be reloaded. For purely offline analysis a saved
+session folder can be opened without any hardware.
+
+\subsection{User interface}
+The screens below are screenshots of the running application; the interface
+labels are in Vietnamese. Higher-resolution copies are in the \code{figures/}
+folder.
+
+\paragraph{System overview and PLC control.} At start-up the \emph{System
+Overview} screen shows the connection state of every route (FX5U, Matrix~220,
+the two Sniffers, the Gateway and the Ethernet capture) so the user can check
+readiness quickly (\cref{fig:ui1}a). The \emph{PLC control} screen
+(\cref{fig:ui1}b) is updated by SLMP every 100~ms. After connecting to
+192.168.3.250:5007 the operator sets the inverter running frequency,
+acceleration/deceleration times or jog parameters, and uses the START, STOP,
+RESET and HOME buttons and the manual control of the two pusher cylinders. The
+screen shows the current mode, five indicators (inverter frequency, belt speed,
+motor current, total products and pass rate), the latest barcode, the cylinder
+states, the four photoelectric sensors X10, X14, X15 and X16, and the latest SLMP
+frames and a live communication log. The operator can switch between automatic
+mode (the PLC requests a scan when a workpiece passes sensor X10) and manual
+mode. If the TCP link to the PLC is lost, the indicator turns to the error state,
+the software retries up to three times with a notification, and if the link is
+still down every write button is locked while the parameter cards keep the last
+valid values with a warning instead of resetting to zero. If the PLC is online
+but the camera is lost, manual trigger is locked and the software returns a
+failed result to the PLC for any automatic request so the cycle does not hang.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.495\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_overview.png}
+  \caption{System overview}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.495\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_plc_control.png}
+  \caption{PLC FX5U control and monitoring}
+\end{subfigure}
+\caption{Overview and control screens.}\label{fig:ui1}
+\end{figure}
+
+\paragraph{Protocol analysis workspaces.} Capture and decoding are split into
+three screens, one per bus, so raw data and decoded results can be compared side
+by side. The \emph{RS-485} screen (\cref{fig:ui2}a) receives the pulse stream
+from the Sniffer on COM7 (bus speed 9,600~bps) and lists frames in a ten-column
+table: number, receive time, direction, source--destination, frame type, length,
+hex bytes, decoded content, time gap and check status. Each frame is checked by
+CRC-16 and decoded into station address (station~2, the VFD-EL), function code
+(0x03, 0x06), register range (0x2100--0x2104) and engineering value; the toolbar
+shows transmitted and received counts, errors and error rate, and offers filters
+for error frames or frames with changed data and CSV export. The \emph{RS-422}
+screen shows two independent tables for the HMI-to-PLC and PLC-to-HMI directions
+(each keeps the last 100 packets); the decoder recognises DLE-STX framing,
+collapses \code{10 10}, checks the two-character sum and shows the read/write
+codes (\code{04 10}, \code{04 11}, \code{04 13}, \code{14 10}), separating bad
+sums from missing ETX caused by the RMT buffer ceiling. On Ethernet the
+\emph{Matrix~220} screen monitors both TCP ports of the reader and shows the
+message log with the 1280$\times$960 image and the four-corner bounding box of
+the code region, plus a multi-shot test mode (\cref{fig:ui3}a). The
+\emph{Ethernet capture} screen (\cref{fig:ui3}b) uses SharpPcap/Npcap on the
+network card receiving the P4 mirror, supports BPF filters (for example only the
+FX5U, port 5007, port 5562 or Modbus~TCP 502) and keeps up to 2,000 packets with
+the OSI layers and a hex/ASCII dump for the selected packet.
+
+On the RS-485, RS-422, Matrix~220 and Ethernet screens the user can quickly
+filter frames with errors, keep only frames whose data changed since the
+previous cycle (to skip identical repeated polls) and export the list as CSV for
+Excel. Selecting any message opens an inspection window (\cref{fig:ui4}a) that
+shows the raw hex coloured by protocol field (address, function code, data,
+check bytes), a field table with hex, decimal and converted engineering values, a
+side-by-side comparison of the received CRC-16/sum check with the value
+recomputed by the software, and a text description of the cause for abnormal
+frames (bad sum, exception code from the device, or a missing ETX due to
+truncation).
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.495\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_rs485_modbus_rtu.png}
+  \caption{RS-485 Modbus RTU table and pulse waveform}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.495\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_rs422_waveform.png}
+  \caption{RS-422 full-duplex tables and two-channel pulse waveform}
+\end{subfigure}
+\caption{Serial-bus analysis screens.}\label{fig:ui2}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.495\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_matrix220.png}
+  \caption{Matrix 220 reader monitor}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.495\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_ethernet_sniffer.png}
+  \caption{Ethernet packet sniffer (port mirroring)}
+\end{subfigure}
+\caption{Ethernet analysis screens.}\label{fig:ui3}
+\end{figure}
+
+\paragraph{Waveform visualisation.} Below the serial tables a waveform plot is
+built from the RMT data. The Sniffer measures the high and low pulse widths
+after the MAX485 differential receiver and sends them to the PC over USB-UART at
+921,600~bps. The RS-485 plot shows one half-duplex channel; the RS-422 plot
+draws two traces on separate axes for the HMI and PLC directions, showing the
+full-duplex transfer (\cref{fig:ui2}). Two viewing modes support teaching: a
+\emph{rolling live view} with a 30,000~$\mu$s window and a 0--3.3~V logic axis,
+with a cap on plotted points to keep the chart responsive under heavy traffic,
+and a \emph{frame replay view} that zooms to exactly the pulse train of the
+message selected in the table so that students can compare each bit with the
+decoded bytes. When the line speed is unknown the decoder removes glitches
+shorter than 4~$\mu$s and gaps longer than 4,000~$\mu$s, estimates the 1-bit
+period from the narrowest valid pulse, and snaps to the nearest standard rate
+(9,600, 19,200, 38,400, 57,600 or 115,200~bps); once the estimate is stable over
+three consecutive frames, the software sends the corresponding cut-off threshold
+back to the ESP32. Since the firmware does not attach a hardware timestamp to
+each pulse and the data pass a software noise filter, the horizontal axis shows
+only relative duration within each buffer; the plot supports visual inspection of
+the bit structure and is not a substitute for an oscilloscope.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.495\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_frame_inspector.png}
+  \caption{Frame inspector window}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.495\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_cycle_tracking.png}
+  \caption{Scan-cycle tracking}
+\end{subfigure}
+\caption{Frame inspection and scan-cycle tracking.}\label{fig:ui4}
+\end{figure}
+
+\paragraph{Scan-cycle tracking and statistics.} The tracking workspace has two
+tabs and works both on the live testbed and on a reopened session. The first
+tab has three side-by-side columns (\cref{fig:ui4}b). The user selects a cycle
+from the list of recorded cycles to see its end state, trigger source and image
+matching (the matched image path, a missing-image warning after 1,500~ms, or
+several images in one window). The middle column lists the marks A to F and the
+image flow I in order, so the stage at which a cycle was slow or stopped is
+immediately visible. The third column shows the RS-485, RS-422 and Ethernet
+messages in the surrounding window (default $\pm$500~ms, adjustable from 200
+to 2,000~ms); clicking a packet shows its check status and converted register
+values. After a code timeout or when the PLC holds the flag too long, a
+re-synchronise button appears so the operator can inspect the testbed before
+continuing.
+
+The second tab (\cref{fig:ui5}a) summarises the whole session. Five cards at the
+top give the total scans, the passed scans, timeouts or unreadable codes, missing
+or ambiguous images, and cycles delayed or rejected because the system was busy.
+The central table gives the number of valid samples $N$ and Min, mean, median
+(P50), P95 and Max for each stage (A$\to$B, B$\to$C, C$\to$D, D$\to$E, A$\to$F,
+B$\to$I) next to a grouped bar chart of P50 against P95. The chart shows only the
+five short stages and hides the total A$\to$F, because the D2500 hold time is many
+times larger and would compress the other bars. The lower left lists operational
+alerts from the six rules (RULE-01 to RULE-06); the lower right is a lookup of the
+loaded register catalogue with its reference documents.
+
+\paragraph{Configuration, Gateway and session management.} Connection
+parameters of each route (IP address and port of the PLC and camera, COM port and
+baud rate of the Sniffers, network card and BPF filter of the Ethernet capture)
+are set on each screen's toolbar. The register-definition table is a JSON file
+that can be exported or loaded from outside when the inverter or the PLC memory
+changes, without recompiling. For the ESP32 Gateway a dedicated screen
+(\cref{fig:ui5}b) communicates over UART0 (COM8, 57,600~bps) using GWCP/GWCF: it
+tests the connection, reads the configuration stored in NVS, loads the testbed
+template, or writes a new configuration to the device. A second Gateway screen
+(\cref{fig:ui5}c) verifies the Modbus~TCP--RS-485~RTU bridge: the user can read
+the operating parameters and the data age in the Gateway's RAM cache, run a batch
+of RTT measurements over TCP port 502 and export a comparison table to CSV for
+comparison with the data measured on the RS-485 line. On the analysis toolbar the
+user records a session or reopens one using the mechanism of
+\cref{sec:session}, while watching the counters of received, written and dropped
+packets. The CSV (UTF-8) export is placed on the screens that produce tabular
+data for statistics (RS-485, RS-422, Matrix~220, Gateway verification and cycle
+statistics); live control screens, such as the PLC page polled every 100~ms, and
+static settings pages do not export directly to avoid repetitive junk files, and
+their activity is kept by the session recorder instead.
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}[t]{0.495\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_timing_statistics.png}
+  \caption{Timing statistics}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.495\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_gateway_config.png}
+  \caption{Gateway configuration (UART0)}
+\end{subfigure}\\[6pt]
+\begin{subfigure}[t]{0.62\textwidth}
+  \includegraphics[width=\linewidth]{figures/ui_gateway_latency.png}
+  \caption{Gateway latency verification}
+\end{subfigure}
+\caption{Statistics and Gateway screens.}\label{fig:ui5}
+\end{figure}
+
+%==============================================================================
+\section{Experiments and Evaluation}\label{sec:eval}
+%==============================================================================
+The software was measured directly on the testbed in five scenario groups:
+multi-protocol decoding with automated testing, scan-cycle tracking with image
+matching, per-stage processing time, storage load and session reopening, and
+handling of line faults. The connection round-trip times between devices were
+evaluated in the hardware report; to keep the figures consistent, all timing
+tables here use the same notation (Mean for the arithmetic mean) and the column
+order Min $\to$ Mean $\to$ Median $\to$ P95 $\to$ Max in milliseconds rounded to
+two decimals.
+
+\subsection{Setup and scenarios}
+The device configuration, the IP plan and the five ports of the ES205G switch
+are the same as in the hardware part: FX5U-80MT/ES (.250, :5007/:5562),
+GS2107-WTBD HMI (.10, :5001), Matrix~220-385-010 (.70, :51236/:1000), Delta
+VFD007EL21A inverter (slave~2 on RS-485, COM7, 9,600~bps 8E1), ESP32 Gateway
+with W5500 (.80, :502, port P5; Modbus~TCP$\leftrightarrow$RTU on RS-485 at
+9,600~bps 8E1, timeout 500~ms, 2 retries; UART0 on COM8 at 57,600~bps), the
+RS-422 line (COM6, 19,200~bps 8O1, 120~$\Omega$ active termination), mirroring of
+P1, P2, P3 and P5 to P4, and the SCADA workstation at 192.168.3.99 (SLMP read
+100~ms, heartbeat 500~ms, D2500 = 500~ms). Every result is checked against the
+original log files of the measurement campaign of 4--8 December 2026
+(\cref{tab:sessions}) so that data from runs with different conditions are not
+mixed. Each experimental session follows the same four steps:
+\begin{enumerate}
+  \item Check the wiring on the ES205G (P1--P3 and P5 mirrored to P4), confirm
+        that both Sniffers have opened their COM ports at 921,600~bps and that
+        the Gateway has a stable NVS configuration.
+  \item Start the SCADA software, open the SLMP connection to the PLC and both
+        TCP ports of the Matrix~220, and enable the Ethernet capture filter for
+        the target ports.
+  \item Start recording, then run the scenarios (workpieces on the belt in
+        automatic mode via D751, manual test triggers, or induced missing-image
+        and disconnection cases).
+  \item Stop recording to finalise \code{manifest.json} and \code{events.jsonl},
+        export the CSV reports on the relevant screens, and compare the hex
+        strings and statistics again.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Experimental sessions and the log sources used for verification.}\label{tab:sessions}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Session} & \textbf{Scope and samples} & \textbf{Main purpose}\\
+\midrule
+4 Dec 2026 (multi-route) & 15 min 31 s; 113 records (102 background RS-422/485 packets + 11 main marks); 0 dropped & Background separation within $\pm$500~ms and multi-route session write load\\
+5 Dec 2026 (serial) & RS-485: 100 frames (50 Tx + 50 Rx); RS-422: 200 frames (100 Tx + 100 Rx, 11 errors) & Distinguish bad sum check (5) from missing ETX by truncation (6) on RS-422\\
+6 Dec 2026 (standard and delay) & RS-485: 395 frames; RS-422: 156 frames; 8 SCADA scans; 47 low-load records & Stage timing A$\to$F, NG / missing-image branch, low-load session\\
+8 Dec 2026 (images and write/read) & Matrix 220: 40 triggers / 40 JPEG images; RS-485: 164 frames (20 FC06 writes to 0x2001) & Full sample of the image branch B$\to$I (N = 40), code B$\to$C (N = 40), VFD write/read check\\
+Ethernet mirroring and Gateway & 5 mirroring sessions (559--10,167 packets); Gateway 2,260 OK / 230 errors and 20/20 TCP & Network-level RTT, repeated-poll filtering, freshness of the :502 RAM cache\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Multi-protocol decoding and automated tests}
+This part verifies frame parsing, integrity checks and unit conversion on the
+five protocol streams that run in parallel in the software. On the RS-422 line
+between the GS2107 and the FX5U, the internal MELSOFT/GOT protocol is not fully
+specified in the MC protocol documentation \cite{mc-protocol}. The decoder was
+therefore built by cross-referencing section~2.8 of the FX5 serial communication
+manual \cite{fx5}, the real driver configuration in GT Designer3 (Serial MELSEC,
+Format~1, 19,200~bps, 8O1) and the two logs of 5 and 6 December 2026
+(\cref{tab:melsoft}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Verification of MELSOFT/GOT decoding on RS-422.}\label{tab:melsoft}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Criterion} & \textbf{Session 5 Dec 2026} & \textbf{Session 6 Dec 2026}\\
+\midrule
+N (frames, Tx/Rx) & 200 (100 Tx + 100 Rx) & 156 (78 Tx + 78 Rx)\\
+Correctness and error classes & 189/200 = 94.5\% (5 bad sum check + 6 missing ETX by truncation) & 156/156 = 100\% (0 errors)\\
+Packing checked & DLE-STX (\code{10 02} \dots\ \code{10 03} + 2-byte ASCII sum); collapse \code{10 10} to \code{10} & Same\\
+Reference byte regions (after DLE removal) & Header [0..8] = \code{00 00 FC 00 00 00 11 11 00}; Route [9..15]; BodyLen [16..17]; Token [18..21]; Opcode Tx [42..43], Rx [44..45] & Same\\
+Opcodes and example check & \code{04 10}, \code{04 11}, \code{04 13}, \code{14 10}, \code{01 40}; M1 (sum 0xB2 = ``B2'') $\to$ M100 (0xB2 + 0x63 = 0x15 = ``15'') & All opcodes seen in the session\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Although MC~4C Format~5 and MELSOFT/GOT both use DLE-STX packing, they are
+clearly distinguished by the fixed header \code{00 00 FC 00 00 00 11 11 00} and
+the token \code{1C 02 16 14} (Tx) / \code{9C 02 18 14} (Rx). When only the
+address was changed from M1 to M100 (+0x63), the last 8-bit sum shifted
+accordingly modulo 256 and the total length after DLE removal satisfied
+18 + BodyLen. All six missing-ETX frames of 5 December fall on the 186--195 byte
+frames that reach the 256-element RMT ceiling per channel, so they are reported
+separately from the five bad-sum frames.
+
+On RS-485 (COM7, 9,600~bps, 8E1, slave ID~2) and on the Modbus~TCP branch on
+port 502 through mirroring or the Gateway, the software checks CRC-16/Modbus
+(polynomial 0xA001, init 0xFFFF, low byte first \cite{modbus}), pairs requests
+with responses and converts units according to the inverter manual
+\cite{delta-vi,delta-um} (\cref{tab:modbusres}). Because a Modbus read response
+does not repeat the register address, unit conversion always depends on having
+captured the earlier request; if no matching request exists the raw value is
+kept.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Verification of Modbus RTU (RS-485) and Modbus TCP (:502) decoding.}\label{tab:modbusres}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Criterion} & \textbf{Modbus RTU on RS-485} & \textbf{Modbus TCP (:502) via Gateway / mirroring}\\
+\midrule
+N (samples) & 659 frames (100 on 5 Dec + 395 on 6 Dec + 164 on 8 Dec) & 2,490 cyclic reads (0x2100), 20 TCP benchmark reads, 2 mirroring sessions (1,082 and 10,167 packets)\\
+Correctness & 659/659 frames with valid CRC-16 = 100\% (0 errors) & 2,260/2,490 cyclic reads OK (90.8\%; 230 errors on the bus); 20/20 TCP benchmark reads OK\\
+Check and pairing & Standard CRC-16/Modbus; exception detection FC$\mid$0x80; register pairing with the nearest FC03/FC06 request & MBAP header check (ProtoID = 0); request--response pairing by (TransId, UnitId, FC) within 10 s\\
+Unit conversion & Read 0x2100..0x2104 (STA = 1283, F = 10.00~Hz, A = 0.7~A); write to 0x2001 cross-checked through 0x2102 matched 20/20 (8 Dec) & Engineering values equal the direct RS-485 reads; raw value kept if the request was not captured\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+For the SLMP~3E binary connection (:5007) the software reads a block of 40
+registers D750--D789 every 100~ms (supporting commands 0x0401, 0x1401, 0x0403 and
+0x1402), decodes little-endian data and reads the first 9 bytes before the body
+(DataLen) to avoid TCP fragmentation errors; for write commands, EndCode =
+0x0000 confirms that the PLC accepted the command. For the output-frequency
+register, the value 0x06CC = 1740 times 0.01 gives 17.40~Hz, which matches
+section~3.5, page~4-80 of the manufacturer manual \cite{delta-um} and the
+intermediate register D782. For data read through the Gateway's RAM cache
+(:502), the software labels the cache source (measured update delay 14~ms for the
+repeated 0x2100 group, or about 227~s for registers read only at initialisation)
+instead of treating it like a direct RS-485 sample.
+
+The Matrix~220 uses a vendor-defined application protocol on two separate TCP
+ports \cite{matrix220}. The 40 trigger shots of 8 December 2026 decoded with
+100\% accuracy on both channels (\cref{tab:matrixres}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Verification of the Matrix 220 application-protocol decoding.}\label{tab:matrixres}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Criterion} & \textbf{Control and code channel (:51236)} & \textbf{Image channel (:1000)}\\
+\midrule
+N & 40 triggers (31 READ\_NG, 8 CODE128, 1 EAN13) & 40 complete JPEG frames\\
+Correctness & 40/40 frames well-formed; all 4 polygon coordinate pairs extracted & 40/40 valid images, \code{IMG\_END\_220} terminator found\\
+Structure and role & [STX] code type [(x,y)$\times$4] CR LF (SCADA is TCP client) & Binary JPEG data (SCADA is TCP server receiving actively)\\
+Frame size and overhead & 10 B (READ\_NG), 60 B (CODE128), 61 B (EAN13); STX+CRLF wrapper = 3 B & 16,829--197,609 B (mean 132,369.73 B); \code{IMG\_END\_220} wrapper = 11 B\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In parallel with the measurements on the testbed, the core functions are tested
+by an offline unit-test project that runs without the WPF interface. The 169
+test cases are grouped in five functional areas: SLMP~3E packing/decoding and PLC
+memory, JPEG frame extraction (with EXIF) and the GWCF format, cycle
+coordination and image matching, register conversion and percentile calculation,
+and fault-tolerant session read/write. The results at the checkpoint of 1
+December 2026 are summarised in \cref{tab:unittests}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Automated test results by functional group.}\label{tab:unittests}
+\begin{tabularx}{\textwidth}{@{}l Y l@{}}
+\toprule
+\textbf{Test group} & \textbf{Core coverage} & \textbf{Result}\\
+\midrule
+SLMP 3E frames and PLC memory map & Little-endian pack/unpack, 20-word ASCII string, D751 and D2500 handling & Pass\\
+JPEG extraction and Gateway configuration & JPEG stream with EXIF (SOI/SOS/EOI); GWCF packing and CRC-32 check & Pass\\
+Cycle tracking and image matching & Marks A--F/I, image before/after code, missing image, late code, busy rejection & Pass\\
+Conversion, alerts and timing statistics & VFD tag conversion, RULE-01..06, Median/P95 interpolation, $\pm$500~ms background filter & Pass\\
+Fault-tolerant record/replay and Modbus TCP :502 & Rebuild sessions with corrupt JSON lines or missing images; request--response pairing on port 502 & Pass\\
+\textbf{Total} & .NET 8 build with 0 warnings and 0 errors (checkpoint 1 Dec 2026) & \textbf{169 PASS / 0 FAIL}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Scan-cycle tracking and image matching}
+Cycle tracking, JPEG matching and background-packet separation were verified in
+three sessions (4, 6 and 8 December 2026, \cref{tab:cycleres}). Overall the
+software links the data streams correctly both with real images (8 December) and
+while several serial routes run at once (4 December). In the session of 6
+December, because of the workpiece and the image-port configuration during that
+test, every scan returned NG and no image arrived on port 1000; the result was
+kept as it is, because it directly confirms the automatic closing of the image
+window at the right threshold and the rejection of overlapping requests while
+busy. The code-timeout branch above 3,000~ms did not occur in the real
+measurements because the Matrix~220 answers far faster than that limit, so the
+late-code separation was verified additionally by the automated tests of
+\cref{tab:unittests}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Scenarios verifying scan-cycle tracking and image matching.}\label{tab:cycleres}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Scenario} & \textbf{Samples and evidence} & \textbf{Observed result}\\
+\midrule
+1.\ PLC automatic cycle (D751) & Session 6 Dec: 8 scans (0001--0008: 7 automatic + 1 manual) & 0 OK / 8 NG (READ\_NG); PLC lowered D751 itself in 4 of 7; image branch B$\to$I N = 0 in this session\\
+2.\ Missing image beyond 1,500~ms & 8/8 scans of the 6 Dec session & Image window closed at the threshold with a missing-image warning (RULE-06), no retroactive matching\\
+3.\ Code timeout 3,000~ms & B$\to$C of 6 Dec (130.25--198.55~ms) and 8 Dec (32.00--186.00~ms) & No timeout above 3,000~ms in the two real sessions; late-code logic passes unit tests\\
+4.\ Trigger while busy & 6 events in the 6 Dec session & All 6/6 requests rejected and logged separately\\
+5.\ Background packets $\pm$500~ms & Multi-route session 4 Dec (113 records) & 102 background packets (61 RS-422 + 41 RS-485) separated cleanly from the 11 marks of the main cycle\\
+6.\ Matching with real JPEGs & Session 8 Dec: 40 triggers / 40 JPEG frames & 40/40 images matched within the window (31 READ\_NG + 9 valid codes)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\Cref{tab:cycleres} shows that the coordinator works stably even when the serial
+routes run in parallel. In the multi-route session of 4 December, despite 102
+request--response messages on RS-422 and RS-485 within $\pm$500~ms, all 11 marks
+of the main cycle stayed separate and unmixed with background packets. The 6
+trigger requests that overlapped while the system was busy in the 6 December
+session were all rejected and logged, avoiding two scans competing for the same
+TCP connection to the camera.
+
+\subsection{Processing time of the stages}
+The processing time of each stage was measured with the high-resolution counter
+(microsecond units) on six stages: A$\to$B, B$\to$C, C$\to$D, D$\to$E, A$\to$F and
+B$\to$I. These application-level figures must be distinguished from the
+device-to-device round-trip times evaluated in the hardware report (RS-485 cyclic
+read mean 24.39--24.58~ms, FC06 write mean 15.80~ms; RS-422 mean
+38.83--44.09~ms; Ethernet port mirroring mean 1.96--2.15~ms; Gateway Modbus~TCP
+mean 10.90~ms); the two groups must not be added or subtracted. \Cref{tab:timing}
+and \cref{fig:timing} summarise the measurements of 6 December 2026 and the
+additional 40-sample sets for the code (B$\to$C) and image (B$\to$I) of 8 December
+2026.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Processing time of each stage at the SCADA (ms).}\label{tab:timing}
+\begin{tabularx}{\textwidth}{@{}l r r r r r r Y@{}}
+\toprule
+\textbf{Stage} & \textbf{N} & \textbf{Min} & \textbf{Mean} & \textbf{Median} & \textbf{P95} & \textbf{Max} & \textbf{Comment}\\
+\midrule
+A$\to$B (6 Dec) & 7 & 0.73 & 12.59 & 13.93 & 16.89 & 16.92 & Internal: D751 = 1 to sending \code{'T'}; narrow spread\\
+B$\to$C (6 Dec) & 7 & 130.25 & 174.00 & 188.19 & 197.26 & 198.55 & Capture and code return of the Matrix 220 (:51236)\\
+B$\to$C (8 Dec) & 40 & 32.00 & 92.67 & 90.00 & 174.55 & 186.00 & Same, over the 40-scan set\\
+C$\to$D (6 Dec) & 7 & 0.07 & 1,384.60 & 4.06 & 4,891.37 & 6,237.01 & Median 4.06~ms; 3 NG samples (1,695--6,237~ms)\\
+D$\to$E (6 Dec) & 7 & 90.12 & 102.96 & 97.78 & 122.21 & 125.61 & SLMP~3E write and EndCode\\
+A$\to$F (6 Dec) & 4 & 250.84 & 749.98 & 362.57 & 1,782.15 & 2,023.92 & Whole cycle D751 = 1 to 0 (PLC lowered the flag in 4/7)\\
+B$\to$I (8 Dec) & 40 & 126.00 & 180.80 & 172.00 & 261.80 & 280.00 & JPEG stream (:1000) completes independently after the code\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  name=a, ybar, width=0.58\textwidth, height=6.4cm, bar width=7pt,
+  ymin=0, ymax=340, ylabel={Time (ms)}, ylabel style={font=\small},
+  symbolic x coords={A,B,C,D,E},
+  xtick=data,
+  xticklabels={{A$\rightarrow$B\\6 Dec}, {B$\rightarrow$C\\6 Dec}, {D$\rightarrow$E\\6 Dec}, {B$\rightarrow$C\\8 Dec}, {B$\rightarrow$I\\8 Dec}},
+  x tick label style={font=\scriptsize,align=center},
+  y tick label style={font=\scriptsize},
+  title={\small Independent stages and image branch},
+  legend style={font=\scriptsize,at={(0.03,0.97)},anchor=north west},
+  enlarge x limits=0.15, nodes near coords, every node near coord/.append style={font=\tiny,rotate=90,anchor=west},
+  ]
+  \addplot[fill=green!60!black!70] coordinates {(A,13.93) (B,188.19) (C,97.78) (D,90.00) (E,172.00)};
+  \addplot[fill=blue!60] coordinates {(A,16.89) (B,197.26) (C,122.21) (D,174.55) (E,261.80)};
+  \legend{Median,P95}
+\end{axis}
+\begin{axis}[
+  at={(a.east)}, xshift=1.1cm, anchor=west,
+  ybar, width=0.33\textwidth, height=6.4cm, bar width=9pt,
+  ymin=0, ymax=6800,
+  symbolic x coords={A,B}, xtick=data,
+  xticklabels={{C$\rightarrow$D\\6 Dec}, {A$\rightarrow$F\\6 Dec}},
+  x tick label style={font=\scriptsize,align=center},
+  y tick label style={font=\scriptsize},
+  title={\small Exceptional stages},
+  enlarge x limits=0.5, nodes near coords, every node near coord/.append style={font=\tiny,rotate=90,anchor=west},
+  ]
+  \addplot[fill=green!60!black!70] coordinates {(A,4.06) (B,362.57)};
+  \addplot[fill=red!60] coordinates {(A,4891.37) (B,1782.15)};
+\end{axis}
+\end{tikzpicture}
+\caption{Median and P95 of the processing time of each stage (data of
+\cref{tab:timing}).}\label{fig:timing}
+\end{figure}
+
+For stage C$\to$D on 6 December, most cycles are very fast (median only
+4.06~ms), but three consecutive unreadable-code cycles (cycle 0006 took
+1,695.74~ms, cycle 0007 took 6,237.01~ms and cycle 0008 took 1,751.54~ms) pulled
+the mean up to 1,384.60~ms and P95 to 4,891.37~ms. Because a few abnormally long
+cycles can distort the arithmetic mean, the software shows the median and P95
+side by side to reflect the real processing time.
+
+For the whole cycle A$\to$F (N = 4), cycle 0005 finished in 250.84~ms, shorter
+than the default 500~ms hold time in D2500. This happens because mark~F is
+recorded as soon as the 100~ms SLMP poll sees the PLC lower the request flag D751
+to 0, while the 500~ms is the time the SCADA keeps holding the result bit
+M4555/M4556. When the PLC lowers D751 early, A$\to$F can therefore be below
+500~ms, and it is not equal to the mechanical travel time from the sensor to the
+cylinder.
+
+\subsection{Storage load and session reopening}
+Recording and offline reload were measured on two real session folders: a
+low-load session (SLMP and camera only, 75~s) and a multi-route session (SLMP,
+camera and both Sniffers for 15~min 31~s). The reload time was measured with N =
+10 repetitions using the replay function (\cref{tab:storage}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Session write load, storage size and reload speed.}\label{tab:storage}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Criterion} & \textbf{Low load} & \textbf{Multi-route load}\\
+\midrule
+N (collected records) & 47 records & 113 records (incl.\ 102 background packets)\\
+Write-queue reliability & 47/47 written; 0 dropped; 0 write errors & 113/113 written; 0 dropped; 0 write errors\\
+Session folder size & 41.2~KB (0.04~MB) & 333.8~KB (0.33~MB)\\
+Replay load time (mean / Min--Max, N = 10) & 2.02~ms (1.78--2.67~ms); 6 scans rebuilt & 10.92~ms (9.28--14.12~ms); 2 scans + background packets rebuilt\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Thanks to the asynchronous disk writer with a 4,096-element queue, both sessions
+recorded 100\% of the records (0 dropped). Reopening and rebuilding all data takes
+only about 2--11~ms, and every hardware command button stays locked during replay.
+The text file \code{events.jsonl} is very small even in a 15-minute multi-route
+session (333.8~KB for 113 records); if a session stores many Matrix~220 images,
+most of the folder size is in \code{images/}, since each 1280$\times$960 JPEG
+averages about 132~KB. Reopening takes between 2.02~ms and 10.92~ms because the
+software reads sequentially from the local disk and rebuilds the state in RAM,
+without waiting for Ethernet delay or the 100~ms PLC poll.
+
+\subsection{Extensibility and fault handling}
+Since the reading layer is separated from processing and the interface, adding
+an offline session-file source or loading another register table from a JSON
+file requires no change to the cycle-tracking core or to the existing route
+screens: the acquisition layer only gains a new reader class, the tracking,
+timing and alert core is shared between live and replay modes, the existing
+screens keep working independently and lock their write buttons in replay mode,
+and the full regression suite keeps its result of 169 PASS / 0 FAIL. Successfully
+reopening a session only confirms the correctness of the analysis and statistics
+logic on stored data; it does not replace verification against real hardware
+drivers.
+
+To check the reaction to line faults, the software was observed in real
+situations on the testbed together with an abrupt TCP disconnection test against
+a simulated SLMP server that answers the full D750--D789 block and M4550
+(\cref{tab:faults}).
+
+\begin{table}[htbp]
+\centering\small
+\caption{Verification of fault scenarios and recovery.}\label{tab:faults}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Fault scenario} & \textbf{Evidence source} & \textbf{Observed behaviour and recovery}\\
+\midrule
+1.\ TCP link to the PLC lost mid-cycle & SLMP module test with a simulated server dropping the socket & Fault detected after 2 poll cycles, first reconnect attempt reported at 223~ms; D750--D789 + M4550 re-validated and recovered after 1,726~ms when the server reopened\\
+2.\ Camera delay / missing image & Real log of the 6 Dec 2026 session & 8/8 scans closed the image window at 1,500~ms and 6 trigger requests while busy were rejected and logged, without hanging the cycle\\
+3.\ Noisy or truncated serial frame & Real RS-422 log of the 5 Dec 2026 session & 5 bad-sum and 6 missing-ETX frames separated correctly in 200 frames; kept in the log without overwriting the last valid value\\
+4.\ PLC holds D751 beyond the safe limit & Real log of the 6 Dec 2026 session & 1 timeout event recorded; the PLC lowered D751, the SCADA cleared its own flag to exit the stuck cycle and kept re-triggering locked until D751 = 0\\
+5.\ Interruption of a serial Sniffer stream & Verification by the independent-thread design & The Sniffer reads passively over USB-UART separately from the PLC--camera TCP threads; unplugging a COM port only marks that serial route offline and does not affect the main control loop\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In scenario~1 the detection time (223~ms) and recovery time (1,726~ms) were
+measured on a local TCP simulation and do not include the time a network card
+needs to detect a physically cut cable; likewise scenario~5 relies on the
+independent COM-reading thread design and was not tested by pulling the cable
+during the 6 December measurement.
+
+\subsection{Applicability to education and research}
+In a laboratory session on industrial communication, students can start by
+connecting the software to the testbed, changing the inverter frequency or
+passing workpieces by sensor X10 to watch the sorting cycle. At the same moment
+they switch to the RS-485, RS-422 and Ethernet screens to see the waveform from
+the corresponding Sniffer for each Modbus~RTU, MELSOFT/GOT or SLMP frame that has
+just occurred. Double-clicking a message opens the detail window to compare every
+byte field, re-verify the CRC-16/sum check and see how raw registers convert to
+frequency and current without manual lookup. For advanced analysis, students study
+the per-stage timing chart (A to F and the image branch B--I) to find which step
+takes longest in a scan cycle. Instructors can also pre-record session folders,
+including fault cases (missing image, sum-check errors, RS-422 frames cut by the
+RMT ceiling) and give them to a class to open in replay mode on personal
+computers; because replay locks every hardware control, several groups can practise
+reading packets and finding the cause of faults without occupying the real
+testbed.
+
+%==============================================================================
+\section{Conclusion and Future Work}\label{sec:concl}
+%==============================================================================
+Through design and direct testing on the product-sorting testbed (Mitsubishi FX5U
+PLC, Delta VFD-EL inverter, GS2107 HMI and Datalogic Matrix~220 reader), the work
+delivered a SCADA application on .NET~8 WPF together with passive pulse-capture
+firmware for the two ESP32 Sniffers. The software both controls and monitors the
+testbed over SLMP and decodes five protocol streams in parallel on Ethernet,
+RS-485 and RS-422.
+
+The measurements show that the decoder processed all 659 Modbus~RTU frames
+correctly, separated 5 bad-sum frames from 6 truncated frames among 356
+MELSOFT/GOT frames on RS-422, and matched 40/40 JPEG images from the camera
+(median image transfer time 172.00~ms). In addition, all 169 offline unit tests
+pass, and the record and reopen functions dropped no message, with a load time of
+about 2--11~ms.
+
+The experiments also exposed limitations. Since the testbed devices and the ESP32
+Sniffers have no hardware clock synchronisation, all timing marks are recorded on
+the SCADA PC only. On RS-422, sharing one ESP32 chip for both receive directions
+leaves each channel only 256 RMT buffer elements, so frames of 186--195 bytes are
+cut before the ETX character. The JPEG sent by the Matrix~220 to port 1000 carries
+no identifier shared with the barcode string, so image matching and the separation
+of background packets still depend on the observation window; the software also
+runs as a single process on one laboratory workstation and has no encryption or
+user-permission layer.
+
+For later stages, the RS-422 capture board could be upgraded by splitting it into
+two independent ESP32 chips or by moving to DMA on ESP-IDF~v5 to capture the long
+frames completely. On the software side, time synchronisation through NTP/PTP
+could be added (or extra probes on the sensors and cylinders to measure mechanical
+delay), support could be extended to other widespread industrial standards such as
+OPC~UA or PROFINET, and transport security with operator permissions could be
+integrated.
+
+\begin{thebibliography}{7}\small
+\bibitem{matrix220} Datalogic, \emph{Matrix 220 Product Reference Guide}.
+\bibitem{delta-vi} Delta Electronics, \emph{Delta VFD-EL inverter user manual
+  (Vietnamese translation)}, internal laboratory document.
+\bibitem{delta-um} Delta Electronics, \emph{VFD-EL Series User Manual}, Ch.~4
+  (\S3.5, pp.~4-79--4-81).
+\bibitem{fx5} Mitsubishi Electric, \emph{FX5 User's Manual (Ethernet
+  Communication \& Serial Communication)}.
+\bibitem{mc-protocol} Mitsubishi Electric, \emph{MELSEC Communication Protocol
+  Reference Manual (FX5 / iQ-F Series)}.
+\bibitem{modbus} Modbus Organization, \emph{Modbus Application Protocol
+  Specification V1.1b3 \& TCP/IP Guide V1.0b}, 2012.
+\bibitem{wireshark} Wireshark Foundation, ``Time Stamps \& Capture Mechanisms,''
+  \emph{Wireshark User's Guide}, 2025.
+\end{thebibliography}
+
+\end{document}
